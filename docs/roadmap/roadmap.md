@@ -1,22 +1,20 @@
-# MPD-S Replication & Extension Roadmap
+# MPD-S Master Roadmap
 
-## Phase 1 — Core Replication (`M0–M10`, `E0–E7`) [Completed]
-- [x] **M0–M10 Pipeline & Unit Tests:** Implemented all 11 modules (`src/`) and pytest suite (`tests/`), verified end-to-end with `E0` dry run.
-- [x] **Stage 1 (`M1–M6`) Data Prep on LMD-full:** Screened 53,216 MIDI files to 3,299 single-line vocal songs, extracted 302,672 bars, segmented 51,448 8-bar windows, generated 4-method plagiarized pairs, and created song-level splits (`41,132 / 5,204 / 5,112`).
-- [x] **Stage 2 (`E1`, `E3`, `E4`) Main Run:** Trained 100 epochs on NVIDIA A100-SXM4-40GB (`best_val_loss = 0.0080`, `PairAcc = 99.68%`, `ROC-AUC = 0.9999`); identified and fixed `bfloat16` sigmoid saturation ties in `M9` (`69.82% -> 83.12%` full-pool ranking; `98.83%` at `pool = 100`).
-- [x] **Stage 3 (`E2`) Leakage Ablation:** Trained 100 epochs under paper-style random item split (`92.21%` full-pool ranking, `+9.09 pp` leakage inflation over `E1`).
-- [x] **Stage 4 (`E5`, `E6`, `E7`) Baselines & Stress Tests:**
-  - `E6`: Symbolic baselines (`95.81%–97.10%` at `k=1..4`) and severity sweep (`k=1` to `k=9..12`).
-  - `E5`: CNN severity sweep (`k=1`: `82.67%`, `k=2..4`: `82.69%`, `k=5..8`: `78.66%` on `all`).
-  - `E7`: Zero-shot transposition (`±1..5` semitones) collapses to `6.71%` full-pool ranking (`PairAcc = 56.83%`).
+This index links the completed baseline replication with the detailed Phase 0 and Phase 1 roadmaps.
 
-## Phase 2 — Low-Cost Review Follow-Ups (`results/analysis_response.md`) [Next]
-- [ ] **Report Framing Updates (`results/replication_report.html`):** Lead with both small-pool match (`98.83%` at `pool=100`) and full-pool reversal (`edit_distance` `97.10%` vs `E1` `83.12%`), update Table 4 wording to *"partially reproduced"*, and clarify causal wording for `E7` and `E2`.
-- [ ] **0.1-Beat Re-Quantized `E6` Baselines (~10s CPU):** Re-run `E6` with durations quantized to `0.1` beats (matching the CNN piano-roll grid) and report `E6` at `pool = 100`.
-- [ ] **`M3` Quantized-Dedup Count Check (~30s CPU):** Measure how many of the `51,448` windows collapse when `D6` deduplicates on the `0.1`-beat grid.
-- [ ] **`pool = 1,769`, Bootstrap CIs & `E5 k=9..12` (~5 min A100 / ~20 min T4, eval-only):** Evaluate `E1`/`E2` at exact paper test scale (`1,769`), add query-level bootstrap confidence intervals, and complete `E5` at `k = 9..12`.
+## Completed Baseline Replication (`M0–M10`, `E0–E7`)
+- [x] Full module suite (`src/`) and unit tests (`tests/`), verified end-to-end with `E0`.
+- [x] LMD-full screening, extraction, windowing, and song-level splits (`51,448` kept windows; `5,112` test queries).
+- [x] `E1` (song-split, `83.12%` full pool / `98.83%` pool=100 / `99.68%` pair acc), `E2` (item-split, `92.21%` full pool, `+9.09 pp` leakage), `E3`–`E7`, and `M9` `float32`-logit bugfix (`+13.30 pp`).
+- [x] Results report & critical review in [`results/replication_report.html`](../../results/replication_report.html), [`results/report_analysis.md`](../../results/report_analysis.md), and [`results/analysis_response.md`](../../results/analysis_response.md).
 
-## Phase 3 — Future / Dissertation Extensions
-- [ ] **Transposition Invariance:** Train with `enable_transpose: true` (`±1..5` semitones), pitch-interval representations, or vertical shift-invariant pooling before `Linear-1`.
-- [ ] **Ranking / Metric Learning Objective:** Compare `BCEWithLogitsLoss` against contrastive, triplet, or InfoNCE ranking losses to reduce 1-vs-N distractor collisions at large pool sizes.
-- [ ] **Cross-Architecture & Cross-Dataset (`E8`):** Benchmark Table 3 backbones (ResNet-50, ResNeXt-50, EfficientNet) and Table 5 datasets (POP909, MuseData, MTC).
+## Active Roadmaps
+1. **[Phase 0: Data Exploration Roadmap](./Phase%200%20Data%20Exploration%20Roadmap%20From%20MIDI%20Files%20to%20Features.md)** *(Next — CPU-only, ~5–7 hrs)*
+   - Stratified 12-song / 36-window inspection (`results/phase0/sample_ids.json`): raw MIDI & FluidSynth audio check, `music21` round-trip check, meter scaling & window overlap maps, aligned multi-representation feature views, generator diff strips (`4 generators × 4 severities`), and dataset-level statistics (`notebooks/phase0_explore.ipynb`, `results/phase0/`).
+2. **[Phase 1: Validation Roadmap](./Phase%201%20Validation%20Roadmap%20Verifying%20the%20MPD-S%20Replication%20Results.md)** *(After Phase 0 — mostly CPU, ~11–14 hrs, no CNN retraining)*
+   - Commit-frozen baseline reproduction (`V0`), evaluation harness & tie-breaking checks (`V3`), split & LMD near-duplicate audit (`V4`), generator checks (`V5`), shared `0.1`-beat & pitch-only baseline parity (`V6` / C1), frozen CNN score-matrix checks (`V7`), bootstrap CIs & McNemar test (`V8`), and pre-registered interpretation rules (`results/phase1/`).
+
+## Phase 2 — Post-Validation Extensions *(Gated on Phase 1 Exit Criteria)*
+- Decide whether to retrain `E1` on deduplicated / `0.1`-beat-deduped splits based on `V4.4`.
+- Transposition-invariant modeling (transposition augmentation, interval features, or vertical shift-invariant pooling).
+- Ranking/contrastive objectives and Table 3 / Table 5 (`E8`) cross-architecture & cross-dataset benchmarks.
