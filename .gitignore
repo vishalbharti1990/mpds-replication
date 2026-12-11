@@ -1,0 +1,20 @@
+# Python / Jupyter / macOS
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+.venv/
+venv/
+
+# Large datasets, checkpoints & transient Colab artifacts
+lmd_full/
+*.tar.gz
+*.mid
+*.midi
+checkpoints/
+*.pt
+*.pth
+*.parquet
+code_sync/

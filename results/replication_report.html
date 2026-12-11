@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MPD-S Replication Report — Park et al. (2022)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #263449;
+      --card-inner: rgba(15, 23, 42, 0.55);
+      --th-bg: rgba(15, 23, 42, 0.45);
+      --code-bg: rgba(15, 23, 42, 0.8);
+      --code-text: #e2e8f0;
+      --insight-p: #cbd5e1;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --purple: #c084fc;
+      --chart-grid: #334155;
+      --chart-axis: #475569;
+      --chart-bar-muted: #64748b;
+      --radius: 12px;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --card-inner: #f8fafc;
+      --th-bg: #f1f5f9;
+      --code-bg: #e2e8f0;
+      --code-text: #0f172a;
+      --insight-p: #334155;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #4f46e5;
+      --green: #059669;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --purple: #9333ea;
+      --chart-grid: #cbd5e1;
+      --chart-axis: #64748b;
+      --chart-bar-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 36px 24px 72px;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .theme-toggle:hover {
+      border-color: var(--accent);
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+      font-size: 13px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .pill strong { color: var(--text); }
+    .pill.done { border-color: rgba(52, 211, 153, 0.4); color: var(--green); }
+    .pill.pending { border-color: rgba(251, 191, 36, 0.45); color: var(--amber); background: rgba(251, 191, 36, 0.08); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+    }
+
+    .kpi.highlight {
+      border-color: rgba(56, 189, 248, 0.5);
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), var(--surface));
+    }
+
+    .kpi.warn {
+      border-color: rgba(251, 113, 133, 0.45);
+      background: linear-gradient(180deg, rgba(251, 113, 133, 0.08), var(--surface));
+    }
+
+    .kpi.pending-card {
+      border: 1px dashed rgba(251, 191, 36, 0.6);
+      background: rgba(251, 191, 36, 0.05);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-val {
+      font-size: 28px;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .kpi-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .delta-up { color: var(--green); font-weight: 650; }
+    .delta-down { color: var(--rose); font-weight: 650; }
+    .delta-wait { color: var(--amber); font-weight: 650; }
+
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 26px;
+      margin-bottom: 24px;
+    }
+
+    section.pending-section {
+      border: 1.5px dashed rgba(251, 191, 36, 0.55);
+      background: linear-gradient(180deg, rgba(251, 191, 36, 0.05), var(--surface));
+    }
+
+    h2 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .badge-done { background: rgba(52, 211, 153, 0.15); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .badge-pending { background: rgba(251, 191, 36, 0.15); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.4); }
+    .badge-fix { background: rgba(56, 189, 248, 0.15); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); }
+
+    .section-desc {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      margin-top: 8px;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 650;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--th-bg);
+    }
+
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr:last-child td { border-bottom: none; }
+    tr.emph td { background: rgba(56, 189, 248, 0.07); font-weight: 650; }
+    tr.placeholder-row td { color: var(--amber); font-style: italic; background: rgba(251, 191, 36, 0.05); }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 860px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    .chart-box {
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-top: 14px;
+      overflow-x: auto;
+    }
+
+    .chart-title {
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .callout {
+      border-left: 3px solid var(--accent);
+      background: rgba(56, 189, 248, 0.07);
+      padding: 12px 16px;
+      border-radius: 0 8px 8px 0;
+      margin-top: 16px;
+      font-size: 13.5px;
+    }
+
+    .callout.warn {
+      border-left-color: var(--rose);
+      background: rgba(251, 113, 133, 0.08);
+    }
+
+    .callout.amber {
+      border-left-color: var(--amber);
+      background: rgba(251, 191, 36, 0.08);
+    }
+
+    .insights-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+    }
+
+    .insight-card {
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+
+    .insight-card h3 {
+      margin: 0 0 8px;
+      font-size: 15px;
+      color: var(--accent);
+    }
+
+    .insight-card p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--insight-p);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: var(--code-text);
+    }
+
+    .progress-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .step-chip {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-inner);
+      font-size: 12.5px;
+    }
+
+    .step-chip.done { border-color: rgba(52, 211, 153, 0.4); }
+    .step-chip.pending { border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.07); }
+    .step-chip .st-id { font-weight: 700; display: block; margin-bottom: 2px; }
+    .step-chip.done .st-id { color: var(--green); }
+    .step-chip.pending .st-id { color: var(--amber); }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12.5px;
+      margin-top: 32px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <header>
+      <div class="header-top">
+        <div class="eyebrow">Running Replication Report &bull; Living Document</div>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark or light mode">
+          <span id="theme-icon">&#9728;&#65039;</span>
+          <span id="theme-label">Light Mode</span>
+        </button>
+      </div>
+      <h1>MPD-S Replication: Music Plagiarism Detection via Siamese CNN</h1>
+      <p class="subtitle">
+        Replication &amp; diagnostic evaluation of Park, Baek, Jeon, &amp; Jeong (2022), <em>HCIS 12</em>, Article 38 &mdash;
+        <strong>406,335,280</strong> trainable parameters on Lakh MIDI Dataset (LMD-full).
+      </p>
+      <div class="meta-bar">
+        <span class="pill"><strong>Last Updated:</strong> Nov 28, 2026</span>
+        <span class="pill"><strong>Training GPU:</strong> NVIDIA A100-SXM4-40GB (<code>bf16</code> + TF32)</span>
+        <span class="pill done"><strong>Completed:</strong> M0–M10, E0, E1, E2, E3, E4, E5, E6, E7 (All Core &amp; Ablation Runs Complete)</span>
+      </div>
+    </header>
+
+    <!-- Executive KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi highlight">
+        <div class="kpi-label">E1 Pair Accuracy / ROC-AUC</div>
+        <div class="kpi-val">99.68%</div>
+        <div class="kpi-sub">ROC-AUC <strong>0.9999</strong> &bull; <code>best_val_loss = 0.0080</code> (100 ep)</div>
+      </div>
+      <div class="kpi highlight">
+        <div class="kpi-label">E1 Ranking (Pool = 100)</div>
+        <div class="kpi-val">98.83%</div>
+        <div class="kpi-sub">Paper Table 3 target: <strong>98.70%</strong> (<span class="delta-up">+0.13 pp</span>)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">E1 Ranking (All = 5,112)</div>
+        <div class="kpi-val">83.12%</div>
+        <div class="kpi-sub"><span class="delta-up">+13.30 pp</span> after fixing <code>bf16</code> sigmoid ties (was 69.82%)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">E6 Best Baseline (All = 5,112)</div>
+        <div class="kpi-val">97.10%</div>
+        <div class="kpi-sub"><code>edit_distance</code> &bull; Table 4 ordering verified</div>
+      </div>
+      <div class="kpi warn">
+        <div class="kpi-label">E7 Zero-Shot Transposition</div>
+        <div class="kpi-val">6.71%</div>
+        <div class="kpi-sub"><code>PairAcc = 56.83%</code> (<span class="delta-down">&minus;42.85 pp</span> vs E1)</div>
+      </div>
+      <div class="kpi highlight">
+        <div class="kpi-label">E2 Item-Split (All Pool)</div>
+        <div class="kpi-val">92.21%</div>
+        <div class="kpi-sub"><span class="delta-up">+9.09 pp</span> leakage gain over E1 &bull; <code>PairAcc = 99.70%</code></div>
+      </div>
+    </div>
+
+    <!-- Experiment Tracker -->
+    <section>
+      <h2>Experiment Progress Tracker</h2>
+      <p class="section-desc">Status of all modules and Section 6 experiments (<code>E0–E7</code>) from <code>docs/specs/mpds_replication_spec.md</code>.</p>
+      <div class="progress-list">
+        <div class="step-chip done"><span class="st-id">M1–M6 &bull; Done</span>51,448 windows saved on Drive</div>
+        <div class="step-chip done"><span class="st-id">E0 &bull; Done</span>25 unit tests + 64-pair overfit</div>
+        <div class="step-chip done"><span class="st-id">E1 / E3 / E4 &bull; Done</span>Seed 42 (100 ep, f32 logits)</div>
+        <div class="step-chip done"><span class="st-id">E5 &bull; Done</span>Severity k=1, 2–4, 5–8</div>
+        <div class="step-chip done"><span class="st-id">E6 &bull; Done</span>4 baselines + severity sweep</div>
+        <div class="step-chip done"><span class="st-id">E7 &bull; Done</span>Zero-shot transpose (&plusmn;1–5 st)</div>
+        <div class="step-chip done"><span class="st-id">E2 &bull; Done</span>Item-split leakage (+9.09 pp all)</div>
+      </div>
+    </section>
+
+    <!-- Section 1: Data Pipeline Calibration -->
+    <section>
+      <h2>1. Data Pipeline Calibration (<code>M1 &rarr; M6</code>) <span class="badge badge-done">Completed</span></h2>
+      <p class="section-desc">
+        Comparison between Park et al. (2022) reference counts and our LMD-full replication under Decision Log defaults (<code>D1–D12</code>).
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Stage</th>
+            <th>Metric</th>
+            <th class="num">Paper (Park et al., 2022)</th>
+            <th class="num">Our Replication</th>
+            <th class="num">Ratio / Delta</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>M1</strong> Screening</td>
+            <td>Accepted single-line vocal MIDI songs</td>
+            <td class="num">3,299</td>
+            <td class="num">3,299 <span style="color:var(--muted)">(of 53,216 examined)</span></td>
+            <td class="num">1.00&times;</td>
+          </tr>
+          <tr>
+            <td><strong>M2</strong> Extraction</td>
+            <td>Total bars extracted / 4/4 share</td>
+            <td class="num">166,445 bars (~91.8% 4/4)</td>
+            <td class="num">302,672 bars (82.5% 4/4)</td>
+            <td class="num">1.82&times; bars</td>
+          </tr>
+          <tr>
+            <td><strong>M3</strong> Raw Windows</td>
+            <td>8-bar windows (stride 4) before filter</td>
+            <td class="num">37,920</td>
+            <td class="num">71,226</td>
+            <td class="num">1.88&times;</td>
+          </tr>
+          <tr>
+            <td><strong>M3</strong> Filtered</td>
+            <td>Windows kept after D5 (&gt;80% rests) &amp; D6 (dedup)</td>
+            <td class="num">17,695 (~46.7% kept)</td>
+            <td class="num">51,448 (72.2% kept)</td>
+            <td class="num">2.91&times;</td>
+          </tr>
+          <tr>
+            <td><strong>M4</strong> Generators</td>
+            <td>Method balance (<code>remove / reverse / switch / transfer</code>)</td>
+            <td class="num">~25% each</td>
+            <td class="num">12,839 / 12,943 / 12,814 / 12,852</td>
+            <td class="num">24.9–25.2%</td>
+          </tr>
+          <tr class="emph">
+            <td><strong>M6</strong> Splits (D12)</td>
+            <td>Song-level 80/10/10 windows (items = 2&times;)</td>
+            <td class="num">14,156 / 1,770 / 1,769*</td>
+            <td class="num">41,132 / 5,204 / <strong>5,112</strong></td>
+            <td class="num">2.89&times; test pool</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="callout">
+        <strong>Why our dataset is 2.91&times; larger:</strong> (1) Our 3,299 sampled LMD-full songs averaged 91.7 bars/song vs. 50.5 in the paper (1.88&times; more raw windows), and (2) count-based <code>D5</code> dropped 15.3% (10,900) and exact-float <code>D6</code> dropped 12.5% (8,878), keeping 72.2% vs. the paper's ~47%. Visual inspection of <code>pair_grid_16.png</code> confirmed clean monophonic vocal piano rolls, with some partially silent intro/outro windows (e.g., #0, #10) passing count-based <code>D5</code>.
+      </div>
+    </section>
+
+    <!-- Section 2: E1, E3, E4 + bf16 Bugfix -->
+    <section>
+      <h2>
+        2. Main Replication (<code>E1</code>, <code>E3</code>, <code>E4</code>) &amp; Precision Bugfix
+        <span class="badge badge-done">Completed</span>
+        <span class="badge badge-fix">+13.30 pp bf16 Fix</span>
+      </h2>
+      <p class="section-desc">
+        <code>MPDSiameseCNN</code> (406.3M params) trained 100 epochs on NVIDIA A100-SXM4-40GB (<code>batch_size=64</code>, Adam <code>lr=3e-4</code>, <code>wd=6e-5</code>, <code>bf16</code>, <code>vram=7.61 GB</code>, <code>best_val_loss=0.0080</code>).
+      </p>
+
+      <div class="two-col">
+        <div>
+          <table>
+            <thead>
+              <tr>
+                <th>Metric / Pool (<code>E3</code>)</th>
+                <th class="num">Pre-Fix (<code>bf16</code> sig)</th>
+                <th class="num">Fixed (<code>f32</code> logits)</th>
+                <th class="num">Gain</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Pool = <strong>10</strong> (9 distractors)</td>
+                <td class="num">99.77%</td>
+                <td class="num"><strong>99.84%</strong></td>
+                <td class="num delta-up">+0.07 pp</td>
+              </tr>
+              <tr class="emph">
+                <td>Pool = <strong>100</strong> (99 distractors)</td>
+                <td class="num">98.32%</td>
+                <td class="num"><strong>98.83%</strong></td>
+                <td class="num delta-up">+0.51 pp</td>
+              </tr>
+              <tr>
+                <td>Pool = <strong>1,000</strong> (999 distractors)</td>
+                <td class="num">88.63%</td>
+                <td class="num"><strong>94.15%</strong></td>
+                <td class="num delta-up">+5.52 pp</td>
+              </tr>
+              <tr class="emph">
+                <td>Pool = <strong>All (5,112)</strong></td>
+                <td class="num">69.82%</td>
+                <td class="num"><strong>83.12%</strong></td>
+                <td class="num delta-up">+13.30 pp</td>
+              </tr>
+              <tr>
+                <td>Balanced Pair Accuracy (th=0.5)</td>
+                <td class="num">99.68%</td>
+                <td class="num"><strong>99.68%</strong></td>
+                <td class="num">0.00 pp</td>
+              </tr>
+              <tr>
+                <td>Balanced Pair ROC-AUC</td>
+                <td class="num">0.9998</td>
+                <td class="num"><strong>0.9999</strong></td>
+                <td class="num delta-up">+0.0001</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div>
+          <table>
+            <thead>
+              <tr>
+                <th>Generator (<code>E4</code>, All = 5,112)</th>
+                <th class="num">Pre-Fix (<code>bf16</code>)</th>
+                <th class="num">Fixed (<code>f32</code>)</th>
+                <th class="num">Gain</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="emph">
+                <td><code>switch</code> (in-place pitch swap)</td>
+                <td class="num">74.36%</td>
+                <td class="num"><strong>88.39%</strong></td>
+                <td class="num delta-up">+14.03 pp</td>
+              </tr>
+              <tr>
+                <td><code>reverse</code> (local span reversal)</td>
+                <td class="num">69.52%</td>
+                <td class="num"><strong>83.93%</strong></td>
+                <td class="num delta-up">+14.41 pp</td>
+              </tr>
+              <tr>
+                <td><code>transfer</code> (2-bar swap)</td>
+                <td class="num">69.46%</td>
+                <td class="num"><strong>82.97%</strong></td>
+                <td class="num delta-up">+13.51 pp</td>
+              </tr>
+              <tr>
+                <td><code>remove</code> (shifts later notes left)</td>
+                <td class="num">65.85%</td>
+                <td class="num"><strong>77.05%</strong></td>
+                <td class="num delta-up">+11.20 pp</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Inline SVG Chart 1: E3 Pool Scaling -->
+      <div class="chart-box">
+        <div class="chart-title">E3 Ranking Accuracy vs. Candidate Pool Size (bf16 Sigmoid Bug vs. Float32 Raw Logits)</div>
+        <svg viewBox="0 0 760 250" width="100%" height="250" role="img" aria-label="E3 Ranking Accuracy by Pool Size">
+          <!-- Y-axis gridlines (50% to 100%) -->
+          <g stroke="var(--chart-grid)" stroke-width="1" stroke-dasharray="3,3">
+            <line x1="60" y1="20" x2="730" y2="20" />
+            <line x1="60" y1="60" x2="730" y2="60" />
+            <line x1="60" y1="100" x2="730" y2="100" />
+            <line x1="60" y1="140" x2="730" y2="140" />
+            <line x1="60" y1="180" x2="730" y2="180" />
+            <line x1="60" y1="210" x2="730" y2="210" stroke-dasharray="none" stroke="var(--chart-axis)" />
+          </g>
+          <!-- Y labels (50% at y=210, 100% at y=20 => 1% = 3.8px -> y = 210 - (pct-50)*3.8) -->
+          <g fill="var(--muted)" font-size="11" text-anchor="end">
+            <text x="52" y="24">100%</text>
+            <text x="52" y="64">89.5%</text>
+            <text x="52" y="104">78.9%</text>
+            <text x="52" y="144">68.4%</text>
+            <text x="52" y="184">57.9%</text>
+            <text x="52" y="214">50%</text>
+          </g>
+          <!-- Paper 98.70% reference line: y = 210 - (98.7-50)*3.8 = 24.94 -->
+          <line x1="60" y1="24.9" x2="730" y2="24.9" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="6,4" />
+          <text x="726" y="16" fill="var(--amber)" font-size="11" text-anchor="end">Paper Table 3 (98.70%)</text>
+
+          <!-- Bars: Pool 10 (x=115), 100 (x=280), 1000 (x=445), All 5112 (x=610) -->
+          <!-- Pool 10: bf16=99.77 (y=20.9), f32=99.84 (y=20.6) -->
+          <rect x="95" y="20.9" width="44" height="189.1" rx="4" fill="var(--chart-bar-muted)" />
+          <rect x="145" y="20.6" width="44" height="189.4" rx="4" fill="var(--accent)" />
+          <text x="117" y="42" fill="#ffffff" font-size="10.5" font-weight="600" text-anchor="middle">99.8%</text>
+          <text x="167" y="42" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">99.8%</text>
+          <text x="142" y="232" fill="var(--text)" font-size="12" font-weight="600" text-anchor="middle">Pool = 10</text>
+
+          <!-- Pool 100: bf16=98.32 (y=26.4), f32=98.83 (y=24.4) -->
+          <rect x="260" y="26.4" width="44" height="183.6" rx="4" fill="var(--chart-bar-muted)" />
+          <rect x="310" y="24.4" width="44" height="185.6" rx="4" fill="var(--accent)" />
+          <text x="282" y="46" fill="#ffffff" font-size="10.5" font-weight="600" text-anchor="middle">98.3%</text>
+          <text x="332" y="46" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">98.8%</text>
+          <text x="307" y="232" fill="var(--text)" font-size="12" font-weight="600" text-anchor="middle">Pool = 100</text>
+
+          <!-- Pool 1000: bf16=88.63 (y=63.2), f32=94.15 (y=42.2) -->
+          <rect x="425" y="63.2" width="44" height="146.8" rx="4" fill="var(--chart-bar-muted)" />
+          <rect x="475" y="42.2" width="44" height="167.8" rx="4" fill="var(--accent)" />
+          <text x="447" y="58" fill="var(--muted)" font-size="10.5" text-anchor="middle">88.6%</text>
+          <text x="497" y="37" fill="var(--accent)" font-size="11" font-weight="700" text-anchor="middle">94.2%</text>
+          <text x="472" y="232" fill="var(--text)" font-size="12" font-weight="600" text-anchor="middle">Pool = 1,000</text>
+
+          <!-- Pool All (5112): bf16=69.82 (y=134.7), f32=83.12 (y=84.1) -->
+          <rect x="590" y="134.7" width="44" height="75.3" rx="4" fill="var(--chart-bar-muted)" />
+          <rect x="640" y="84.1" width="44" height="125.9" rx="4" fill="var(--accent)" />
+          <text x="612" y="129" fill="var(--muted)" font-size="10.5" text-anchor="middle">69.8%</text>
+          <text x="662" y="78" fill="var(--accent)" font-size="11" font-weight="700" text-anchor="middle">83.1%</text>
+          <text x="637" y="232" fill="var(--text)" font-size="12" font-weight="600" text-anchor="middle">All (5,112)</text>
+        </svg>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="background:var(--chart-bar-muted)"></span>Pre-fix: <code>bf16</code> <code>sigmoid(logits)</code> (saturates to 1.0 above ~6.24)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--accent)"></span>Fixed: Raw <code>float32</code> logits (no saturation ties)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--amber)"></span>Paper Table 3 SimpleCNN (98.70%)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: E5 vs E6 Severity Sweep & Baselines -->
+    <section>
+      <h2>3. Symbolic Baselines (<code>E6</code>) &amp; Edit Severity Sweep (<code>E5</code> vs. <code>E6</code>) <span class="badge badge-done">Completed</span></h2>
+      <p class="section-desc">
+        All ranking accuracies below are evaluated on the full <strong>5,112-window</strong> test pool (<code>all</code>) unless noted.
+      </p>
+
+      <div class="two-col">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:15px;color:var(--text)">Table 4 Baseline Comparison (Default <code>D9</code>: <code>k=1..4</code>)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Symbolic Measure</th>
+                <th class="num">Paper Table 4</th>
+                <th class="num">Our <code>E6</code> (All=5,112)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>sum_common</code> (3-gram)</td>
+                <td class="num">39.91%</td>
+                <td class="num">95.81%</td>
+              </tr>
+              <tr>
+                <td><code>tversky_equal</code> (3-gram)</td>
+                <td class="num">46.58%</td>
+                <td class="num">95.99%</td>
+              </tr>
+              <tr>
+                <td><code>ukkonen</code> (3-gram)</td>
+                <td class="num">46.07%</td>
+                <td class="num">96.46%</td>
+              </tr>
+              <tr class="emph">
+                <td><code>edit_distance</code> (Levenshtein)</td>
+                <td class="num">76.03%</td>
+                <td class="num"><strong>97.10%</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div>
+          <h3 style="margin:0 0 8px;font-size:15px;color:var(--text)">Severity Sweep: <code>E5</code> (CNN) vs. <code>E6</code> (Baselines, All=5,112)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Severity</th>
+                <th class="num">E1 CNN (<code>f32</code>)</th>
+                <th class="num"><code>sum_common</code></th>
+                <th class="num"><code>ukkonen</code></th>
+                <th class="num"><code>edit_dist</code></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>k = 1</code></td>
+                <td class="num">82.67%</td>
+                <td class="num">96.75%</td>
+                <td class="num">97.44%</td>
+                <td class="num">97.10%</td>
+              </tr>
+              <tr>
+                <td><code>k = 2..4</code></td>
+                <td class="num">82.69%</td>
+                <td class="num">95.66%</td>
+                <td class="num">96.28%</td>
+                <td class="num">97.71%</td>
+              </tr>
+              <tr>
+                <td><code>k = 5..8</code></td>
+                <td class="num">78.66%</td>
+                <td class="num">92.37%</td>
+                <td class="num">93.47%</td>
+                <td class="num">96.34%</td>
+              </tr>
+              <tr>
+                <td><code>k = 9..12</code></td>
+                <td class="num" style="color:var(--muted)">&mdash;</td>
+                <td class="num">86.83%</td>
+                <td class="num">88.91%</td>
+                <td class="num">95.13%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Inline SVG Chart 2: Severity Degradation -->
+      <div class="chart-box">
+        <div class="chart-title">Accuracy Degradation Across Edit Severity (Full 5,112 Test Pool)</div>
+        <svg viewBox="0 0 760 240" width="100%" height="240" role="img" aria-label="Severity Degradation Curve">
+          <!-- Y-axis: 70% (y=200) to 100% (y=20) => 1% = 6px -->
+          <g stroke="var(--chart-grid)" stroke-width="1" stroke-dasharray="3,3">
+            <line x1="65" y1="20" x2="720" y2="20" />
+            <line x1="65" y1="80" x2="720" y2="80" />
+            <line x1="65" y1="140" x2="720" y2="140" />
+            <line x1="65" y1="200" x2="720" y2="200" stroke-dasharray="none" stroke="var(--chart-axis)" />
+          </g>
+          <g fill="var(--muted)" font-size="11" text-anchor="end">
+            <text x="56" y="24">100%</text>
+            <text x="56" y="84">90%</text>
+            <text x="56" y="144">80%</text>
+            <text x="56" y="204">70%</text>
+          </g>
+          <!-- X ticks: k=1 (x=140), k=2..4 (x=320), k=5..8 (x=500), k=9..12 (x=680) -->
+          <g fill="var(--text)" font-size="12" font-weight="600" text-anchor="middle">
+            <text x="140" y="224">k = 1</text>
+            <text x="320" y="224">k = 2..4</text>
+            <text x="500" y="224">k = 5..8</text>
+            <text x="680" y="224">k = 9..12</text>
+          </g>
+
+          <!-- y = 200 - (pct - 70)*6 -->
+          <!-- edit_distance: 97.10 (37.4), 97.71 (33.7), 96.34 (42.0), 95.13 (49.2) -->
+          <polyline fill="none" stroke="var(--green)" stroke-width="2.5" points="140,37.4 320,33.7 500,42.0 680,49.2" />
+          <g fill="var(--green)">
+            <circle cx="140" cy="37.4" r="4.5" /><circle cx="320" cy="33.7" r="4.5" />
+            <circle cx="500" cy="42.0" r="4.5" /><circle cx="680" cy="49.2" r="4.5" />
+          </g>
+          <text x="688" y="53" fill="var(--green)" font-size="11" font-weight="600">95.1%</text>
+
+          <!-- sum_common: 96.75 (39.5), 95.66 (46.0), 92.37 (65.8), 86.83 (99.0) -->
+          <polyline fill="none" stroke="var(--purple)" stroke-width="2.5" points="140,39.5 320,46.0 500,65.8 680,99.0" />
+          <g fill="var(--purple)">
+            <circle cx="140" cy="39.5" r="4.5" /><circle cx="320" cy="46.0" r="4.5" />
+            <circle cx="500" cy="65.8" r="4.5" /><circle cx="680" cy="99.0" r="4.5" />
+          </g>
+          <text x="688" y="103" fill="var(--purple)" font-size="11" font-weight="600">86.8%</text>
+
+          <!-- E5 CNN (float32): 82.67 (124.0), 82.69 (123.9), 78.66 (148.0) -->
+          <polyline fill="none" stroke="var(--accent)" stroke-width="3" points="140,124.0 320,123.9 500,148.0" />
+          <g fill="var(--accent)">
+            <circle cx="140" cy="124.0" r="5" /><circle cx="320" cy="123.9" r="5" /><circle cx="500" cy="148.0" r="5" />
+          </g>
+          <text x="510" y="152" fill="var(--accent)" font-size="11" font-weight="700">78.7% (CNN)</text>
+        </svg>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="background:var(--green)"></span>E6 <code>edit_distance</code> (all=5,112)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--purple)"></span>E6 <code>sum_common</code> 3-gram (all=5,112)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--accent)"></span>E5 MPD-S CNN <code>float32</code> logits (all=5,112)</span>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Why <code>E6</code> baselines exceed Paper Table 4:</strong> (1) Unquantized MIDI durations (<code>round(dur, 2)</code>) act as micro-timing fingerprints across unedited notes; (2) default <code>D9</code> edits only <code>k=1..4</code> of ~40+ elements and keeps <code>enable_transpose=false</code>. As severity increases to <code>k=9..12</code>, <code>sum_common</code> drops by <strong>&minus;9.92 pp</strong> while <code>edit_distance</code> drops only <strong>&minus;1.97 pp</strong> (widening <code>edit &minus; sum_common</code> from +0.35 pp to <strong>+8.30 pp</strong>), reproducing Table 4's qualitative behavior.
+      </div>
+    </section>
+
+    <!-- Section 4: E7 Zero-Shot Transposition -->
+    <section>
+      <h2>4. Zero-Shot Transposition Stress Test (<code>E7</code>) <span class="badge badge-done">Completed</span></h2>
+      <p class="section-desc">
+        Evaluating the <code>E1</code> model (trained without transposition) on test windows shifted by <code>&plusmn;1..5</code> semitones.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Model / Test Condition</th>
+            <th class="num">Pool = 10</th>
+            <th class="num">Pool = 100</th>
+            <th class="num">Pool = 1,000</th>
+            <th class="num">All (5,112)</th>
+            <th class="num">Pair Acc</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>E1</strong> Standard Test (<code>remove/reverse/switch/transfer</code>)</td>
+            <td class="num">99.84%</td>
+            <td class="num">98.83%</td>
+            <td class="num">94.15%</td>
+            <td class="num">83.12%</td>
+            <td class="num">99.68%</td>
+          </tr>
+          <tr style="background:rgba(251,113,133,0.08)">
+            <td><strong>E7</strong> Zero-Shot Transposition (<code>&plusmn;1..5</code> semitones)</td>
+            <td class="num">53.15%</td>
+            <td class="num">32.10%</td>
+            <td class="num">14.05%</td>
+            <td class="num"><strong>6.71%</strong></td>
+            <td class="num"><strong>56.83%</strong></td>
+          </tr>
+          <tr>
+            <td>Drop (<code>E7 &minus; E1</code>)</td>
+            <td class="num delta-down">&minus;46.69 pp</td>
+            <td class="num delta-down">&minus;66.73 pp</td>
+            <td class="num delta-down">&minus;80.10 pp</td>
+            <td class="num delta-down">&minus;76.41 pp</td>
+            <td class="num delta-down">&minus;42.85 pp</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="callout warn">
+        <strong>Architectural Root Cause:</strong> Pitch is mapped to absolute vertical pixel rows (<code>row = 127 &minus; pitch</code>), and the 5-layer CNN flattens its <code>(256, 11, 35)</code> feature map directly into <code>|f_a &minus; f_b| &rarr; Linear(98560, 4096)</code> without pitch-axis pooling. Shifting a melody vertically breaks row-aligned comparisons, proving MPD-S is <strong>not transposition-invariant</strong> unless trained with transposed copies or redesigned with relative-pitch / shift-invariant features.
+      </div>
+    </section>
+
+    <!-- Section 5: E2 Item-Split Leakage Ablation -->
+    <section id="e2-section">
+      <h2>
+        5. Item-Split Leakage Ablation (<code>E2</code> &mdash; Cell 37)
+        <span class="badge badge-done">Completed</span>
+      </h2>
+      <p class="section-desc">
+        Compares our leak-free song-level split (<code>E1</code>, <code>split_by="song"</code>) against Park et al.'s random item/window split (<code>E2</code>, <code>split_by="item"</code>, <code>seed=42</code>, 100 epochs trained on NVIDIA A100-SXM4-40GB; evaluated with raw <code>float32</code> logits).
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Experiment</th>
+            <th>Split Unit</th>
+            <th class="num">Pool = 10</th>
+            <th class="num">Pool = 100</th>
+            <th class="num">Pool = 1,000</th>
+            <th class="num">All (~5,112)</th>
+            <th class="num">Pair Acc</th>
+            <th class="num">ROC-AUC</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>E1</strong> (Baseline Replication)</td>
+            <td><code>song</code> (unseen songs)</td>
+            <td class="num">99.84%</td>
+            <td class="num">98.83%</td>
+            <td class="num">94.15%</td>
+            <td class="num">83.12%</td>
+            <td class="num">99.68%</td>
+            <td class="num">0.9999</td>
+          </tr>
+          <tr class="emph">
+            <td><strong>E2</strong> (Paper-Style Random Split)</td>
+            <td><code>item</code> (shared songs)</td>
+            <td class="num">99.73%</td>
+            <td class="num">98.89%</td>
+            <td class="num"><strong>96.70%</strong></td>
+            <td class="num"><strong>92.21%</strong></td>
+            <td class="num">99.70%</td>
+            <td class="num">0.9999</td>
+          </tr>
+          <tr>
+            <td><strong>Leakage Delta (<code>E2 &minus; E1</code>)</strong></td>
+            <td>&mdash;</td>
+            <td class="num">&minus;0.11 pp</td>
+            <td class="num delta-up">+0.06 pp</td>
+            <td class="num delta-up"><strong>+2.55 pp</strong></td>
+            <td class="num delta-up"><strong>+9.09 pp</strong></td>
+            <td class="num delta-up">+0.02 pp</td>
+            <td class="num">0.0000</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout">
+        <strong>Song-Level Leakage Confirmed (+9.09 pp on Full Pool):</strong> While small pools (<code>10</code>, <code>100</code>) and binary pair classification (<code>99.68%</code> vs. <code>99.70%</code>) mask the gap near ceiling, random item splitting inflates <code>pool=1000</code> by <strong>+2.55 pp</strong> and full-pool retrieval by <strong>+9.09 pp</strong> (<code>83.12% &rarr; 92.21%</code>). Sharing songs (50% overlapping 4-bar sliding windows and repeated choruses) across train and test lets the CNN memorize song-specific textures rather than generalizing purely to unseen compositions.
+      </div>
+    </section>
+
+    <!-- Section 6: Key Insights & Conclusions -->
+    <section>
+      <h2>6. Key Insights &amp; Conclusions</h2>
+      <div class="insights-grid">
+        <div class="insight-card">
+          <h3>1. Paper Claim Replicated at Pool &le; 100 &amp; Pair Level</h3>
+          <p>
+            On unseen songs (<code>E1</code>), MPD-S achieves <strong>99.68%</strong> balanced pair accuracy (ROC-AUC <strong>0.9999</strong>) and <strong>98.83%</strong> top-1 ranking at <code>pool=100</code>, closely matching Park et al.'s reported <strong>98.70%</strong>. However, ranking accuracy scales steeply downward to <strong>83.12%</strong> as the candidate pool grows to all <strong>5,112</strong> test originals.
+          </p>
+        </div>
+
+        <div class="insight-card">
+          <h3>2. Mixed-Precision (<code>bf16</code>) Sigmoid Saturation Trap</h3>
+          <p>
+            Computing <code>torch.sigmoid(logits)</code> inside <code>bfloat16</code> autocast rounded every <code>logit &gtrsim; 6.24</code> to exact <code>1.0</code>, creating random coin-flip ties that artificially depressed <code>all</code>-pool ranking by <strong>&minus;13.30 pp</strong> (<code>69.82% &rarr; 83.12%</code>). Evaluating ranking on pre-sigmoid <code>float32</code> logits preserves exact monotonic order with zero retraining.
+          </p>
+        </div>
+
+        <div class="insight-card">
+          <h3>3. Spatial Geometry Governs Generator Difficulty (<code>E4</code>)</h3>
+          <p>
+            Per-method accuracy follows spatial alignment: <code>switch</code> (<strong>88.39%</strong>) &gt; <code>reverse</code> (<strong>83.93%</strong>) &gt; <code>transfer</code> (<strong>82.97%</strong>) &gt; <code>remove</code> (<strong>77.05%</strong>). Deleting notes in <code>remove</code> shifts all subsequent notes horizontally in time, misaligning pixels across <code>Linear-1</code>'s fixed 98,560-dim spatial weights.
+          </p>
+        </div>
+
+        <div class="insight-card">
+          <h3>4. Why Baselines Outperform CNN on Default <code>k=1..4</code></h3>
+          <p>
+            Under mild edits (<code>k=1..4</code>) with unquantized MIDI durations (<code>round(dur, 2)</code>) and no transposition, symbolic baselines score <strong>95.8%–97.1%</strong> on 5,112 candidates (preserving Table 4's ordering: <code>edit_distance</code> highest). Increasing severity to <code>k=9..12</code> widens the <code>edit_distance &minus; sum_common</code> gap to <strong>+8.30 pp</strong>, suggesting the paper used stronger edits, quantized rhythms, or transposition.
+          </p>
+        </div>
+
+        <div class="insight-card">
+          <h3>5. No Zero-Shot Transposition Invariance (<code>E7</code>)</h3>
+          <p>
+            Despite Park et al.'s abstract referencing transposition, training strictly on the paper's four defined methods yields near-chance pair accuracy (<strong>56.83%</strong>) and <strong>6.71%</strong> full-pool ranking on <code>&plusmn;1..5</code> semitone shifts. Production plagiarism detection requires pitch-interval encoding, vertical shift-invariant pooling, or transposition augmentation.
+          </p>
+        </div>
+
+        <div class="insight-card" style="border-color:rgba(52,211,153,0.45)">
+          <h3 style="color:var(--green)">6. Song-Level Leakage Inflates Full-Pool Retrieval (+9.09 pp)</h3>
+          <p>
+            Comparing <code>E2</code> (random item split) against <code>E1</code> (strict song split) shows nearly identical pair accuracy (<strong>99.70%</strong> vs. <strong>99.68%</strong>), but a <strong>+9.09 pp</strong> jump on full-pool retrieval (<strong>92.21%</strong> vs. <strong>83.12%</strong>). Paper-style random splitting leaks overlapping windows and repeated song motifs across train and test, overstating true out-of-song retrieval generalization.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Generated from verified Colab outputs &bull; Artifacts stored on Google Drive under <code>/content/drive/MyDrive/mpds/results/</code> &bull;
+      Source repo: <code>MPD-S/</code>
+    </footer>
+  </div>
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const btn = document.getElementById("theme-toggle");
+      const icon = document.getElementById("theme-icon");
+      const label = document.getElementById("theme-label");
+
+      function applyTheme(theme) {
+        if (theme === "light") {
+          root.setAttribute("data-theme", "light");
+          icon.textContent = "\uD83C\uDF19";
+          label.textContent = "Dark Mode";
+        } else {
+          root.removeAttribute("data-theme");
+          icon.textContent = "\u2600\uFE0F";
+          label.textContent = "Light Mode";
+        }
+      }
+
+      const saved = localStorage.getItem("mpds_report_theme");
+      if (saved === "light" || saved === "dark") {
+        applyTheme(saved);
+      }
+
+      btn.addEventListener("click", function () {
+        const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+        localStorage.setItem("mpds_report_theme", next);
+        applyTheme(next);
+      });
+    })();
+  </script>
+</body>
+</html>

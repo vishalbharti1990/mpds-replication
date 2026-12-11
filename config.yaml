@@ -1,0 +1,97 @@
+# MPD-S Replication Configuration (Section 2.4 & Section 4 Decision Log)
+
+# --- Compute & Runtime (Section 2.4 / D19) ---
+device_profile: auto        # t4 | l4 | a100 | g4 | auto (detect from GPU name)
+precision: auto             # fp16 + GradScaler on T4; bf16 (no scaler) on L4/A100/G4
+allow_tf32: true            # ignored on T4
+num_workers: auto           # os.cpu_count() - 1
+preload_images: auto        # render all images into RAM if system RAM > 30 GB (~1.5 GB uint8)
+batch_size: 64              # replication setting (D16); do NOT scale with GPU memory
+eval_batch_size: auto       # may scale with GPU memory; evaluation only
+
+# --- Paths (Section 2.2) ---
+paths:
+  lmd_raw_dir: /content/lmd_full
+  drive_root: /content/drive/MyDrive/mpds
+  results_dir: /content/drive/MyDrive/mpds/results
+  checkpoints_dir: /content/drive/MyDrive/mpds/checkpoints
+
+# --- Reproducibility ---
+seed: 42
+dry_run_songs: 50
+
+# --- M1: Screening (D1, D2) ---
+screening:
+  target_songs: 3299
+  vocal_track_regex: "vocal|voice|vox|sing|melody"  # D1: case-insensitive, excluding channel 10 (0-indexed 9)
+  exclude_drum_channel: 9                           # MIDI channel 10 (0-indexed 9)
+  max_polyphony_ratio: 0.05                         # D2: reject song if >5% of notes overlap or are chords
+
+# --- M2 & M3: Extraction, Scaling & Windowing (D3, D4, D5, D6) ---
+segmentation:
+  target_bar_quarters: 4.0      # D3: rescale every bar to 4 quarter notes
+  drop_incomplete_pickup: true  # D4: scale each bar by its own TS; drop incomplete first bar
+  window_bars: 8                # 8 bars = 32 quarter notes
+  stride_bars: 4                # sliding by 4 bars = 16 quarter notes
+  max_rest_ratio: 0.80          # D5: drop window if >80% of elements are rests (count-based)
+  deduplicate_within_song: true # D6: keep only the first of identical windows within a song
+
+# --- M4: Plagiarism Generators (D9) ---
+plagiarism:
+  methods: ["remove", "reverse", "switch", "transfer"]
+  enable_transpose: false       # E7 extension (off by default)
+  transpose_semitones: [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5]
+  k_min: 1                      # D9: each edit touches k in {1..4} elements uniformly
+  k_max: 4
+
+# --- M5: Image Rendering (D7, D8) ---
+rendering:
+  height: 128                   # MIDI pitches 0..127, row = 127 - pitch
+  width: 320                    # 32 quarter notes at 0.1 resolution
+  time_scale: 10.0              # D8: column = floor(t * 10 + 0.5), clipped to [0, 320]
+  fill_duration: true           # D7: fill pixels from onset to onset + duration; rests blank
+  note_pixel_value: 255
+
+# --- M6: Splits & Pair Dataset (D10, D11, D12) ---
+pairs:
+  split_by: "song"              # D12: "song" (default) or "item" (E2 paper-style random split)
+  split_ratios: [0.80, 0.10, 0.10]
+  negative_plag_prob: 0.50      # D10: 50% original from another song, 50% plagiarized copy
+  neg_pos_ratio: 1.0            # D11: 1:1, resampled each epoch
+  resample_negatives_each_epoch: true
+
+# --- M7: Model Architecture (Table 2, D13, D14) ---
+model:
+  in_channels: 1
+  conv_channels: [16, 64, 128, 128, 256]
+  conv_kernel_size: 3
+  conv_strides: [2, 2, 2, 1, 1]
+  conv_padding: 0
+  conv_bias: false
+  flatten_dim: 98560            # 256 * 11 * 35
+  sigmoid_after_flatten: true   # D13: Sigmoid after flatten, as in Fig. 2
+  fc_dims: [4096, 512, 1]
+  fc_bias: false
+  fc_activation: "relu"         # D14: ReLU after each BatchNorm1d
+
+# --- M8: Training (D15, D16, D17) ---
+training:
+  optimizer: "adam"             # plain Adam, not AdamW
+  lr: 3.0e-4
+  weight_decay: 6.0e-5
+  loss: "bce_with_logits"       # D15: BCEWithLogitsLoss on final logit
+  epochs: 100                   # D16: 100 epochs
+  checkpoint_every_epochs: 5
+  select_best_by: "val_loss"    # D17: lowest validation loss
+
+# --- M9: Ranking Evaluation (D18) ---
+evaluation:
+  pool_sizes: [10, 100, 1000, "all"]  # D18
+  threshold: 0.5
+
+# --- M10: Baselines ---
+baselines:
+  ngram_n: 3
+  tversky_alpha: 0.5
+  tversky_beta: 0.5
+
