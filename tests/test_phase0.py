@@ -11,7 +11,11 @@ import pandas as pd
 import pytest
 
 from src.model import load_config
-from src.phase0 import inspect_raw_midi_tracks, select_phase0_sample
+from src.phase0 import (
+    compute_roundtrip_report,
+    inspect_raw_midi_tracks,
+    select_phase0_sample,
+)
 
 
 @pytest.fixture(scope="module")
@@ -169,3 +173,63 @@ def test_inspect_raw_midi_tracks(tmp_path: Path) -> None:
     bar2_events = mdf[mdf["tick"] == 1920]
     assert set(bar2_events["event_type"].tolist()) == {"time_signature", "tempo"}
     assert (bar2_events["bar_num"] == 2).all()
+
+
+def test_roundtrip_extraction_report_and_rebuild(tmp_path: Path) -> None:
+    """Verify Step 2 round-trip matching and MIDI rebuild detect exact match and dropped notes."""
+    mido = pytest.importorskip("mido")
+
+    mid = mido.MidiFile(type=1, ticks_per_beat=480)
+    t_meta = mido.MidiTrack()
+    t_meta.append(mido.MetaMessage("set_tempo", tempo=500000, time=0))
+    t_meta.append(mido.MetaMessage("time_signature", numerator=4, denominator=4, time=0))
+    mid.tracks.append(t_meta)
+
+    t_vox = mido.MidiTrack()
+    t_vox.append(mido.MetaMessage("track_name", name="Melody", time=0))
+    # Bar 0: C4 (0..1q), rest (1..2q), E4 (2..3q), G4 (3..4q)
+    t_vox.append(mido.Message("note_on", channel=0, note=60, velocity=90, time=0))
+    t_vox.append(mido.Message("note_off", channel=0, note=60, velocity=0, time=480))
+    t_vox.append(mido.Message("note_on", channel=0, note=64, velocity=90, time=480))
+    t_vox.append(mido.Message("note_off", channel=0, note=64, velocity=0, time=480))
+    t_vox.append(mido.Message("note_on", channel=0, note=67, velocity=90, time=0))
+    t_vox.append(mido.Message("note_off", channel=0, note=67, velocity=0, time=480))
+    # Bar 2 (bar 1 empty!): A4 (8..9q)
+    t_vox.append(mido.Message("note_on", channel=0, note=69, velocity=90, time=1920))
+    t_vox.append(mido.Message("note_off", channel=0, note=69, velocity=0, time=480))
+    mid.tracks.append(t_vox)
+
+    midi_path = tmp_path / "rt_orig.mid"
+    mid.save(str(midi_path))
+    info = inspect_raw_midi_tracks(midi_path, chosen_track_index=1, chosen_track_name="Melody")
+
+    # Simulate extracted_elements.parquet skipping empty bar 1
+    ext_df = pd.DataFrame(
+        [
+            {"song_id": "s1", "bar_idx": 0, "ts_num": 4, "ts_den": 4, "onset_q": 0.0, "R": 1.0, "pitch": 60},
+            {"song_id": "s1", "bar_idx": 0, "ts_num": 4, "ts_den": 4, "onset_q": 1.0, "R": 1.0, "pitch": -1},
+            {"song_id": "s1", "bar_idx": 0, "ts_num": 4, "ts_den": 4, "onset_q": 2.0, "R": 1.0, "pitch": 64},
+            {"song_id": "s1", "bar_idx": 0, "ts_num": 4, "ts_den": 4, "onset_q": 3.0, "R": 1.0, "pitch": 67},
+            {"song_id": "s1", "bar_idx": 2, "ts_num": 4, "ts_den": 4, "onset_q": 0.0, "R": 1.0, "pitch": 69},
+        ]
+    )
+
+    rebuilt_path = tmp_path / "rt_rebuilt.mid"
+    rep = compute_roundtrip_report(info, ext_df, tol_q=0.05, rebuilt_midi_path=rebuilt_path)
+
+    assert rebuilt_path.exists()
+    assert rep["raw_notes"] == 4
+    assert rep["extracted_notes"] == 4
+    assert rep["extracted_rests"] == 1
+    assert rep["matched"] == 4
+    assert rep["missing"] == 0
+    assert rep["extra"] == 0
+    assert rep["max_onset_shift_q"] == 0.0
+    assert rep["first_note_shift_q"] == 0.0
+    assert rep["raw_polyphony_pct"] == 0.0
+
+    # Drop one note from extracted elements -> verify missing == 1
+    rep_drop = compute_roundtrip_report(info, ext_df.iloc[:-1].copy(), tol_q=0.05)
+    assert rep_drop["matched"] == 3
+    assert rep_drop["missing"] == 1
+    assert rep_drop["extra"] == 0

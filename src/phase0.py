@@ -1,9 +1,10 @@
 """Phase 0 — Exploratory Data Analysis helpers (`src/phase0.py`).
 
-Implements Step 0 (stratified 12-song / 36-window sample selection) and Step 1
+Implements Step 0 (stratified 12-song / 36-window sample selection), Step 1
 (raw MIDI inspection, all-tracks piano roll, time-signature/tempo map, and
-FluidSynth audio preview). Subsequent Phase 0 inspection helpers will be added
-as each step is reviewed.
+FluidSynth audio preview), and Step 2 (music21 extraction table, raw-vs-extracted
+overlay, round-trip MIDI rebuild, and back-to-back piano audio check).
+Subsequent Phase 0 inspection helpers will be added as each step is reviewed.
 
 Design intent:
 - Phase 0 audits the full preprocessing pipeline (MIDI -> extracted elements
@@ -1061,6 +1062,503 @@ def summarize_step1_samples(
                 "ts_events": int((mdf["event_type"] == "time_signature").sum()),
                 "tempo_events": int((mdf["event_type"] == "tempo").sum()),
                 "duration_s": info["duration_sec"],
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+# ======================================================================
+# Step 2: Melody extraction inspection & MIDI round-trip check
+# ======================================================================
+
+
+def reconstruct_extracted_notes(
+    song_ext_df: pd.DataFrame,
+    tempo_map: list[tuple[int, int, float]] | None = None,
+    tpb: int = 480,
+) -> pd.DataFrame:
+    """Reconstruct absolute quarter-note and wall-clock positions for M2 extracted elements.
+
+    `extracted_elements.parquet` skips empty measures (`bar_idx` jumps across rests-only
+    bars). We walk every integer bar index `0..max_bar`, carrying forward the active
+    `(ts_num, ts_den)` so `abs_onset_q` aligns accurately with the raw MIDI timeline.
+    """
+    cols = [
+        "song_id",
+        "bar_idx",
+        "bar_num",
+        "ts_num",
+        "ts_den",
+        "onset_q",
+        "R",
+        "pitch",
+        "pitch_name",
+        "abs_onset_q",
+        "abs_offset_q",
+        "abs_onset_sec",
+        "abs_offset_sec",
+    ]
+    if song_ext_df.empty:
+        return pd.DataFrame(columns=cols)
+
+    df = song_ext_df.sort_values(["bar_idx", "onset_q"]).copy().reset_index(drop=True)
+    max_bar = int(df["bar_idx"].max())
+
+    # Build bar_idx -> (ts_num, ts_den) carrying forward across empty bars
+    bar_ts_raw = (
+        df.groupby("bar_idx")[["ts_num", "ts_den"]]
+        .first()
+        .to_dict(orient="index")
+    )
+    bar_start_q: dict[int, float] = {}
+    cur_num, cur_den = 4, 4
+    acc_q = 0.0
+    for b in range(max_bar + 1):
+        if b in bar_ts_raw:
+            cur_num = int(bar_ts_raw[b]["ts_num"])
+            cur_den = int(bar_ts_raw[b]["ts_den"])
+        bar_start_q[b] = acc_q
+        acc_q += (float(cur_num) / float(cur_den)) * 4.0
+
+    df["bar_num"] = df["bar_idx"].astype(int) + 1
+    df["pitch_name"] = [
+        "REST" if int(p) < 0 else _midi_note_to_name(int(p))
+        for p in df["pitch"].tolist()
+    ]
+    df["abs_onset_q"] = [
+        round(bar_start_q[int(b)] + float(o), 6)
+        for b, o in zip(df["bar_idx"].tolist(), df["onset_q"].tolist())
+    ]
+    df["abs_offset_q"] = [
+        round(float(ao) + float(r), 6)
+        for ao, r in zip(df["abs_onset_q"].tolist(), df["R"].tolist())
+    ]
+
+    if tempo_map is not None:
+        df["abs_onset_sec"] = [
+            round(_tick_to_sec(int(round(ao * tpb)), tempo_map, tpb), 4)
+            for ao in df["abs_onset_q"].tolist()
+        ]
+        df["abs_offset_sec"] = [
+            round(_tick_to_sec(int(round(ae * tpb)), tempo_map, tpb), 4)
+            for ae in df["abs_offset_q"].tolist()
+        ]
+    else:
+        df["abs_onset_sec"] = np.nan
+        df["abs_offset_sec"] = np.nan
+
+    return df[cols]
+
+
+def build_midi_from_extracted(
+    ext_notes_df: pd.DataFrame,
+    out_path: str | Path,
+    tempo_map: list[tuple[int, int, float]] | None = None,
+    tpb: int = 480,
+    program: int = 0,
+    velocity: int = 90,
+) -> Path:
+    """Rebuild a single-track MIDI file from extracted pitched elements (round-trip check).
+
+    Uses `abs_onset_q` and `R` (inter-onset interval / last-element duration) and
+    reapplies the original song's tempo map so rebuilt audio aligns with the raw track.
+    """
+    import mido
+
+    dest = Path(out_path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tpb_i = max(int(tpb), 1)
+    mid = mido.MidiFile(type=1, ticks_per_beat=tpb_i)
+
+    # Track 0: tempo map
+    t_meta = mido.MidiTrack()
+    t_meta.append(mido.MetaMessage("track_name", name="TempoMap", time=0))
+    if tempo_map:
+        prev_tick = 0
+        for tick, tempo_us, _ in sorted(tempo_map, key=lambda x: x[0]):
+            t_i = max(prev_tick, int(tick))
+            t_meta.append(mido.MetaMessage("set_tempo", tempo=int(tempo_us), time=t_i - prev_tick))
+            prev_tick = t_i
+    else:
+        t_meta.append(mido.MetaMessage("set_tempo", tempo=500000, time=0))
+    mid.tracks.append(t_meta)
+
+    # Track 1: rebuilt melody (neutral piano by default)
+    t_mel = mido.MidiTrack()
+    t_mel.append(mido.MetaMessage("track_name", name="RebuiltFromM2", time=0))
+    t_mel.append(mido.Message("program_change", channel=0, program=int(program), time=0))
+
+    pitched = ext_notes_df[ext_notes_df["pitch"].astype(int) >= 0].sort_values("abs_onset_q")
+    events: list[tuple[int, int, str, int]] = []  # (tick, order: off=0/on=1, type, pitch)
+    for _, row in pitched.iterrows():
+        on_q = max(0.0, float(row["abs_onset_q"]))
+        dur_q = max(1e-4, float(row["R"]))
+        on_tick = int(round(on_q * tpb_i))
+        off_tick = max(on_tick + 1, int(round((on_q + dur_q) * tpb_i)))
+        p = max(0, min(127, int(row["pitch"])))
+        events.append((on_tick, 1, "note_on", p))
+        events.append((off_tick, 0, "note_off", p))
+
+    events.sort(key=lambda e: (e[0], e[1], e[3]))
+    prev_tick = 0
+    for tick, _, etype, p in events:
+        delta = max(0, tick - prev_tick)
+        if etype == "note_on":
+            t_mel.append(mido.Message("note_on", channel=0, note=p, velocity=int(velocity), time=delta))
+        else:
+            t_mel.append(mido.Message("note_off", channel=0, note=p, velocity=0, time=delta))
+        prev_tick = tick
+    mid.tracks.append(t_mel)
+    mid.save(str(dest))
+    return dest
+
+
+def _compute_raw_polyphony_ratio(raw_notes: list[dict[str, Any]]) -> float:
+    """Compute fraction of raw track notes overlapping another note in ticks (D2)."""
+    n = len(raw_notes)
+    if n <= 1:
+        return 0.0
+    ordered = sorted(raw_notes, key=lambda x: (x["onset_tick"], x["offset_tick"]))
+    flags = [False] * n
+    max_end = -1
+    max_idx = -1
+    for i, cur in enumerate(ordered):
+        if int(cur["onset_tick"]) < max_end:
+            flags[i] = True
+            flags[max_idx] = True
+        if int(cur["offset_tick"]) > max_end:
+            max_end = int(cur["offset_tick"])
+            max_idx = i
+    return sum(flags) / float(n)
+
+
+def compute_roundtrip_report(
+    midi_info: dict[str, Any],
+    song_ext_df: pd.DataFrame,
+    tol_q: float = 0.05,
+    rebuilt_midi_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Compare raw chosen MIDI track notes against M2 extracted elements (quarter-note domain).
+
+    Notes are matched greedily by exact pitch and nearest absolute onset within `tol_q`
+    quarters (default `0.05` q, half of one `0.1`-beat piano-roll pixel).
+    """
+    tpb = max(int(midi_info["ticks_per_beat"]), 1)
+    tempo_map = midi_info.get("tempo_map")
+    c_idx = midi_info["chosen_track_index"]
+    raw_notes = [
+        n for n in (midi_info["notes_by_track"].get(c_idx, []) if c_idx is not None else [])
+        if not n["is_drum"]
+    ]
+    poly_ratio = _compute_raw_polyphony_ratio(raw_notes)
+
+    raw_rows = [
+        {
+            "pitch": int(n["pitch"]),
+            "pitch_name": _midi_note_to_name(int(n["pitch"])),
+            "abs_onset_q": round(float(n["onset_tick"]) / float(tpb), 6),
+            "dur_q": round(float(n["offset_tick"] - n["onset_tick"]) / float(tpb), 6),
+            "abs_offset_q": round(float(n["offset_tick"]) / float(tpb), 6),
+            "onset_sec": round(float(n["onset_sec"]), 4),
+            "offset_sec": round(float(n["offset_sec"]), 4),
+            "velocity": int(n["velocity"]),
+        }
+        for n in sorted(raw_notes, key=lambda x: (x["onset_tick"], x["pitch"]))
+    ]
+    raw_df = pd.DataFrame(
+        raw_rows,
+        columns=[
+            "pitch", "pitch_name", "abs_onset_q", "dur_q",
+            "abs_offset_q", "onset_sec", "offset_sec", "velocity",
+        ],
+    )
+
+    ext_df = reconstruct_extracted_notes(song_ext_df, tempo_map=tempo_map, tpb=tpb)
+    ext_pitched = ext_df[ext_df["pitch"].astype(int) >= 0].reset_index(drop=True)
+    ext_rests = ext_df[ext_df["pitch"].astype(int) == -1]
+
+    # Exact-pitch greedy nearest-onset matching within tolerance `tol_q`
+    raw_by_pitch: dict[int, list[tuple[int, float, float]]] = defaultdict(list)
+    for r_i, row in raw_df.iterrows():
+        raw_by_pitch[int(row["pitch"])].append((int(r_i), float(row["abs_onset_q"]), float(row["dur_q"])))
+    ext_by_pitch: dict[int, list[tuple[int, float, float]]] = defaultdict(list)
+    for e_i, row in ext_pitched.iterrows():
+        ext_by_pitch[int(row["pitch"])].append((int(e_i), float(row["abs_onset_q"]), float(row["R"])))
+
+    matched_raw: set[int] = set()
+    matched_ext: set[int] = set()
+    onset_shifts: list[float] = []
+    dur_diffs: list[float] = []
+
+    for pitch in sorted(set(raw_by_pitch.keys()) & set(ext_by_pitch.keys())):
+        candidates: list[tuple[float, int, int, float]] = []
+        for r_i, r_on, r_dur in raw_by_pitch[pitch]:
+            for e_i, e_on, e_r in ext_by_pitch[pitch]:
+                diff = abs(e_on - r_on)
+                if diff <= tol_q:
+                    candidates.append((diff, r_i, e_i, abs(e_r - r_dur)))
+        candidates.sort(key=lambda x: x[0])
+        for diff, r_i, e_i, d_diff in candidates:
+            if r_i not in matched_raw and e_i not in matched_ext:
+                matched_raw.add(r_i)
+                matched_ext.add(e_i)
+                onset_shifts.append(diff)
+                dur_diffs.append(d_diff)
+
+    missing_indices = [i for i in range(len(raw_df)) if i not in matched_raw]
+    extra_indices = [i for i in range(len(ext_pitched)) if i not in matched_ext]
+
+    # Global onset offset check: detect if music21 inserted/dropped a pickup bar or shifted all notes
+    raw_first_q = float(raw_df["abs_onset_q"].min()) if not raw_df.empty else 0.0
+    ext_first_q = float(ext_pitched["abs_onset_q"].min()) if not ext_pitched.empty else 0.0
+    first_note_shift_q = round(ext_first_q - raw_first_q, 6)
+
+    if rebuilt_midi_path is not None:
+        build_midi_from_extracted(
+            ext_df,
+            out_path=rebuilt_midi_path,
+            tempo_map=tempo_map,
+            tpb=tpb,
+            program=0,
+        )
+
+    return {
+        "song_id": str(song_ext_df["song_id"].iloc[0]) if not song_ext_df.empty else "",
+        "tol_q": float(tol_q),
+        "raw_notes": len(raw_df),
+        "extracted_notes": len(ext_pitched),
+        "extracted_rests": len(ext_rests),
+        "raw_polyphony_pct": round(100.0 * poly_ratio, 2),
+        "matched": len(matched_raw),
+        "missing": len(missing_indices),
+        "extra": len(extra_indices),
+        "match_rate_pct": round(100.0 * len(matched_raw) / max(len(raw_df), 1), 2),
+        "first_note_shift_q": first_note_shift_q,
+        "max_onset_shift_q": round(float(max(onset_shifts)), 6) if onset_shifts else 0.0,
+        "median_onset_shift_q": round(float(np.median(onset_shifts)), 6) if onset_shifts else 0.0,
+        "max_R_vs_dur_diff_q": round(float(max(dur_diffs)), 6) if dur_diffs else 0.0,
+        "min_ext_R": round(float(ext_df["R"].min()), 6) if not ext_df.empty else 0.0,
+        "max_ext_R": round(float(ext_df["R"].max()), 6) if not ext_df.empty else 0.0,
+        "raw_df": raw_df,
+        "ext_df": ext_df,
+        "ext_pitched_df": ext_pitched,
+        "missing_df": raw_df.iloc[missing_indices].copy() if missing_indices else raw_df.iloc[0:0].copy(),
+        "extra_df": ext_pitched.iloc[extra_indices].copy() if extra_indices else ext_pitched.iloc[0:0].copy(),
+        "matched_raw_idx": matched_raw,
+        "matched_ext_idx": matched_ext,
+        "rebuilt_midi_path": str(rebuilt_midi_path) if rebuilt_midi_path is not None else None,
+        "tempo_map": tempo_map,
+        "ticks_per_beat": tpb,
+    }
+
+
+def plot_roundtrip_overlay(
+    report: dict[str, Any],
+    title: str | None = None,
+    save_path: str | Path | None = None,
+    zoom_quarters: float | None = None,
+    figsize: tuple[float, float] = (13.0, 4.4),
+) -> Any:
+    """Overlay original raw track notes vs. M2 extracted elements on one quarter-note timeline."""
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import LineCollection
+    from matplotlib.lines import Line2D
+
+    raw_df: pd.DataFrame = report["raw_df"]
+    ext_p: pd.DataFrame = report["ext_pitched_df"]
+    matched_raw: set[int] = report["matched_raw_idx"]
+    matched_ext: set[int] = report["matched_ext_idx"]
+
+    fig, ax = plt.subplots(figsize=figsize)
+    all_pitches: list[int] = []
+    max_q = 1.0
+
+    x_lo, x_hi = None, None
+    if zoom_quarters is not None and not raw_df.empty:
+        x_lo = max(0.0, float(raw_df["abs_onset_q"].min()) - 1.0)
+        x_hi = x_lo + float(zoom_quarters)
+
+    # Original raw notes (blue; missing notes highlighted darker/thicker)
+    if not raw_df.empty:
+        raw_matched_segs = []
+        raw_missing_segs = []
+        for idx, row in raw_df.iterrows():
+            seg = [(float(row["abs_onset_q"]), int(row["pitch"])), (float(row["abs_offset_q"]), int(row["pitch"]))]
+            if x_hi is not None and (seg[1][0] < x_lo or seg[0][0] > x_hi):
+                continue
+            if int(idx) in matched_raw:
+                raw_matched_segs.append(seg)
+            else:
+                raw_missing_segs.append(seg)
+            all_pitches.append(int(row["pitch"]))
+            max_q = max(max_q, seg[1][0])
+        if raw_matched_segs:
+            ax.add_collection(LineCollection(raw_matched_segs, colors=["#2563eb"], linewidths=5.0, alpha=0.45, zorder=2))
+        if raw_missing_segs:
+            ax.add_collection(LineCollection(raw_missing_segs, colors=["#dc2626"], linewidths=5.5, alpha=0.90, zorder=4))
+
+    # Extracted notes (amber/orange thin line centered inside raw bars; extras in magenta)
+    if not ext_p.empty:
+        ext_matched_segs = []
+        ext_extra_segs = []
+        for idx, row in ext_p.iterrows():
+            seg = [(float(row["abs_onset_q"]), int(row["pitch"])), (float(row["abs_offset_q"]), int(row["pitch"]))]
+            if x_hi is not None and (seg[1][0] < x_lo or seg[0][0] > x_hi):
+                continue
+            if int(idx) in matched_ext:
+                ext_matched_segs.append(seg)
+            else:
+                ext_extra_segs.append(seg)
+            all_pitches.append(int(row["pitch"]))
+            max_q = max(max_q, seg[1][0])
+        if ext_matched_segs:
+            ax.add_collection(LineCollection(ext_matched_segs, colors=["#f59e0b"], linewidths=2.2, alpha=0.95, zorder=3))
+        if ext_extra_segs:
+            ax.add_collection(LineCollection(ext_extra_segs, colors=["#9333ea"], linewidths=2.6, alpha=0.95, zorder=5))
+
+    if all_pitches:
+        p_lo, p_hi = max(0, min(all_pitches) - 3), min(127, max(all_pitches) + 3)
+        ax.set_ylim(p_lo, p_hi)
+        ticks = [p for p in range((p_lo // 12) * 12, p_hi + 1, 12) if p_lo <= p <= p_hi]
+        if ticks:
+            ax.set_yticks(ticks)
+            ax.set_yticklabels([f"{p} ({_midi_note_to_name(p)})" for p in ticks])
+
+    if x_lo is not None and x_hi is not None:
+        ax.set_xlim(x_lo, x_hi)
+    else:
+        ax.set_xlim(0.0, max_q * 1.01)
+
+    ax.set_xlabel("Position in song (quarter notes)")
+    ax.set_ylabel("MIDI pitch")
+    ax.grid(True, linestyle="--", alpha=0.28, zorder=0)
+    ax.set_title(
+        title
+        or (
+            f"Raw vs Extracted Overlay — matched {report['matched']}/{report['raw_notes']} "
+            f"({report['match_rate_pct']:.1f}%), missing={report['missing']}, extra={report['extra']}, "
+            f"max_shift={report['max_onset_shift_q']:.4f}q"
+        )
+    )
+    handles = [
+        Line2D([0], [0], color="#2563eb", lw=5.0, alpha=0.5, label=f"Original matched ({report['matched']})"),
+        Line2D([0], [0], color="#f59e0b", lw=2.2, label="Extracted (R span)"),
+        Line2D([0], [0], color="#dc2626", lw=4.5, label=f"Missing from extracted ({report['missing']})"),
+        Line2D([0], [0], color="#9333ea", lw=2.6, label=f"Extra in extracted ({report['extra']})"),
+    ]
+    ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8, frameon=True)
+    fig.tight_layout()
+    if save_path is not None:
+        out_p = Path(save_path)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out_p, dpi=130, bbox_inches="tight")
+    return fig
+
+
+def _synth_notes_piano(
+    notes_iter: list[tuple[float, float, int]],
+    clip_start_sec: float,
+    clip_end_sec: float,
+    sr: int,
+    sf2_path: str,
+) -> np.ndarray:
+    """Render `(onset_sec, offset_sec, pitch)` notes on a neutral Acoustic Grand Piano (prog 0)."""
+    import pretty_midi
+
+    pm = pretty_midi.PrettyMIDI()
+    inst = pretty_midi.Instrument(program=0, is_drum=False, name="piano")
+    for on_s, off_s, pitch in notes_iter:
+        if on_s >= clip_end_sec or off_s <= clip_start_sec:
+            continue
+        start = max(0.0, float(on_s) - clip_start_sec)
+        end = min(float(clip_end_sec) - clip_start_sec, float(off_s) - clip_start_sec)
+        if end > start:
+            inst.notes.append(
+                pretty_midi.Note(
+                    velocity=92,
+                    pitch=max(0, min(127, int(pitch))),
+                    start=start,
+                    end=end,
+                )
+            )
+    if not inst.notes:
+        return np.zeros(int(max(clip_end_sec - clip_start_sec, 0.5) * sr), dtype=np.float32)
+    pm.instruments.append(inst)
+    wav = np.asarray(pm.fluidsynth(fs=sr, sf2_path=sf2_path), dtype=np.float32)
+    max_len = int(max(clip_end_sec - clip_start_sec, 0.5) * sr) + int(0.4 * sr)
+    if len(wav) > max_len:
+        wav = wav[:max_len]
+    peak = float(np.max(np.abs(wav))) if wav.size else 0.0
+    if peak > 1e-6:
+        wav = (0.9 * wav / peak).astype(np.float32)
+    return wav
+
+
+def render_roundtrip_audio_pair(
+    report: dict[str, Any],
+    sr: int = 16000,
+    segment_seconds: float = 12.0,
+    gap_seconds: float = 0.6,
+    sf2_path: str | Path | None = None,
+) -> tuple[np.ndarray, int, float, float]:
+    """Render Original (piano) -> silence gap -> Extracted rebuilt (piano) back to back."""
+    sf2 = find_soundfont_path(sf2_path)
+    if sf2 is None:
+        raise FileNotFoundError(
+            "No SoundFont (.sf2) found. On Colab run: "
+            "`apt-get install -y fluidsynth fluid-soundfont-gm && pip install -q pyfluidsynth`."
+        )
+
+    raw_df: pd.DataFrame = report["raw_df"]
+    ext_p: pd.DataFrame = report["ext_pitched_df"]
+    if raw_df.empty:
+        return np.zeros(sr, dtype=np.float32), sr, 0.0, 0.0
+
+    clip_start = float(raw_df["onset_sec"].min())
+    clip_end = min(float(raw_df["offset_sec"].max()), clip_start + float(segment_seconds))
+
+    raw_tuples = [
+        (float(r["onset_sec"]), float(r["offset_sec"]), int(r["pitch"]))
+        for _, r in raw_df.iterrows()
+    ]
+    ext_tuples = [
+        (float(r["abs_onset_sec"]), float(r["abs_offset_sec"]), int(r["pitch"]))
+        for _, r in ext_p.iterrows()
+        if pd.notna(r["abs_onset_sec"]) and pd.notna(r["abs_offset_sec"])
+    ]
+
+    wav_raw = _synth_notes_piano(raw_tuples, clip_start, clip_end, sr, sf2)
+    wav_ext = _synth_notes_piano(ext_tuples, clip_start, clip_end, sr, sf2)
+    gap = np.zeros(int(float(gap_seconds) * sr), dtype=np.float32)
+    combined = np.concatenate([wav_raw, gap, wav_ext])
+    return combined, sr, round(clip_start, 2), round(clip_end, 2)
+
+
+def summarize_step2_reports(
+    payload: dict[str, Any],
+    reports: dict[str, dict[str, Any]],
+) -> pd.DataFrame:
+    """Build a compact 12-row summary DataFrame of Step 2 round-trip extraction checks."""
+    rows: list[dict[str, Any]] = []
+    for song in payload["songs"]:
+        sid = str(song["song_id"])
+        rep = reports[sid]
+        rows.append(
+            {
+                "category": song["category"],
+                "song_id": sid[:10] + "…",
+                "raw_notes": rep["raw_notes"],
+                "ext_notes": rep["extracted_notes"],
+                "ext_rests": rep["extracted_rests"],
+                "poly_%": rep["raw_polyphony_pct"],
+                "matched": rep["matched"],
+                "missing": rep["missing"],
+                "extra": rep["extra"],
+                "match_%": rep["match_rate_pct"],
+                "1st_shift_q": rep["first_note_shift_q"],
+                "max_shift_q": rep["max_onset_shift_q"],
+                "min_R": rep["min_ext_R"],
+                "max_R": rep["max_ext_R"],
             }
         )
     return pd.DataFrame(rows)
