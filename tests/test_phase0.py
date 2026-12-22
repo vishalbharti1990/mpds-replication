@@ -15,6 +15,7 @@ from src.phase0 import (
     build_aligned_diff_table,
     build_window_feature_views,
     compute_roundtrip_report,
+    compute_step6_stats,
     generate_step5_suite,
     inspect_raw_midi_tracks,
     replay_song_segmentation,
@@ -307,3 +308,25 @@ def test_generate_step5_suite_and_diff_table() -> None:
     tr_row = next(r for r in suite if r["method"] == "transpose")
     assert tr_row["k"] >= 1
     assert tr_row["edit_dist_pitch"] == len(elems)
+
+
+def test_compute_step6_stats_small(config: dict) -> None:
+    """Verify Step 6 computes full summary, C1 rounding %, V5.7 edit df, and NN distances."""
+    ext_rows = []
+    win_rows = []
+    for s_idx in range(4):
+        sid = f"s{s_idx}"
+        for b in range(8):
+            ext_rows.append({"song_id": sid, "bar_idx": b, "ts_num": 4, "ts_den": 4, "onset_q": 0.0, "R": 4.0, "pitch": 60 + s_idx})
+        elems = [{"onset": float(i * 4), "duration": 4.0 if s_idx != 3 else 3.3333, "pitch": 60 + ((s_idx + i) % 5)} for i in range(8)]
+        win_rows.append({"window_id": s_idx, "song_id": sid, "start_bar": 0, "elements": elems})
+    splits = {"window_ids": {"train": [], "val": [], "test": [0, 1, 2, 3]}}
+
+    res = compute_step6_stats(pd.DataFrame(ext_rows), pd.DataFrame(win_rows), splits, config, sample_edit_n=4, seed=42)
+    s = res["summary"]
+    assert s["num_kept_windows"] == 4
+    assert s["num_test_windows"] == 4
+    assert s["global_c1_changed_pct"] > 0.0
+    assert len(res["edit_box_df"]) == 4 * 16
+    assert len(res["nn_any_dist"]) == 4
+    assert len(res["nn_diff_song_dist"]) == 4

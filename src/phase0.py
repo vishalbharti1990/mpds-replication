@@ -7,10 +7,11 @@ overlay, round-trip MIDI rebuild, and back-to-back piano audio check), Step 3
 (time-signature scaling before/after, 8-bar window map, rest/duplicate filter
 log, 4-bar overlap view, and kept-vs-duplicate audio check), Step 4 (aligned
 multi-representation feature views across CNN, 0.01q, 0.1q C1 grid, pitch-only,
-interval sequence, and 3-gram baselines), and Step 5 (original vs. synthetic
+interval sequence, and 3-gram baselines), Step 5 (original vs. synthetic
 plagiarized copies: diff piano roll, aligned diff table, 4×4 severity strip,
-E7 transpose pair, and back-to-back piano audio).
-Step 6 (dataset-level statistics) will be added next after Step 5 review.
+E7 transpose pair, and back-to-back piano audio), and Step 6 (full-dataset
+statistics, 8 charts, C1 rounding prevalence, V5.7 edit-size box plots, and
+nearest wrong candidate edit distance).
 
 Design intent:
 - Phase 0 audits the full preprocessing pipeline (MIDI -> extracted elements
@@ -2604,6 +2605,368 @@ def render_plag_audio_pair(
     w_plag, _ = render_window_audio(plag_elems, bpm=bpm, sr=sr, sf2_path=sf2_path)
     gap = np.zeros(int(float(gap_seconds) * sr_o), dtype=np.float32)
     return np.concatenate([w_orig, gap, w_plag]), sr_o
+
+
+# ======================================================================
+# Step 6: Full-dataset statistics & 8 diagnostic charts
+# ======================================================================
+
+
+def compute_step6_stats(
+    ext_df: pd.DataFrame,
+    win_df: pd.DataFrame,
+    splits: dict[str, Any],
+    config: dict[str, Any],
+    sample_edit_n: int = 512,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Compute all 8 Step 6 dataset-level statistics across the full MPD-S corpus.
+
+    Uses multi-core RapidFuzz C++ `cdist` when installed so the all-pairs test-set
+    nearest-wrong-candidate edit distance (`~5,112 x 5,112`) finishes in seconds.
+    """
+    from collections import Counter
+
+    from src.baselines import elements_to_tokens
+    from src.data.plagiarize import apply_plagiarism_method
+    from src.data.render import quantize_time_col
+
+    rcfg = config["rendering"]
+    width = int(rcfg.get("width", 320))
+    time_scale = float(rcfg.get("time_scale", 10.0))
+
+    # 1–4. Full-corpus window-level distributions
+    notes_per_win: list[int] = []
+    elems_per_win: list[int] = []
+    rest_ratios: list[float] = []
+    pitches: list[int] = []
+    durations_r: list[float] = []
+    c1_total = 0
+    c1_changed = 0
+
+    for elems in win_df["elements"].tolist():
+        n_el = len(elems)
+        n_n = 0
+        for el in elems:
+            p = int(el["pitch"])
+            on = float(el["onset"])
+            d = float(el["duration"])
+            if p >= 0:
+                n_n += 1
+                pitches.append(p)
+            if d > 0:
+                durations_r.append(d)
+            c0 = quantize_time_col(on, time_scale=time_scale, width=width)
+            c1 = quantize_time_col(on + d, time_scale=time_scale, width=width)
+            dur_01 = round(max(0, c1 - c0) / time_scale, 1)
+            c1_total += 1
+            if round(d, 2) != dur_01:
+                c1_changed += 1
+        elems_per_win.append(n_el)
+        notes_per_win.append(n_n)
+        rest_ratios.append((n_el - n_n) / float(n_el) if n_el else 1.0)
+
+    # 5. Bar counts by time signature from extracted_elements.parquet
+    bars = ext_df[["song_id", "bar_idx", "ts_num", "ts_den"]].drop_duplicates()
+    ts_counts_raw: Counter[str] = Counter()
+    for tnum, tden in zip(bars["ts_num"].tolist(), bars["ts_den"].tolist()):
+        ts_counts_raw[f"{int(tnum)}/{int(tden)}"] += 1
+    ts_counts = dict(ts_counts_raw.most_common())
+
+    # 6. Windows per song
+    wins_per_song = win_df.groupby(win_df["song_id"].astype(str)).size().tolist()
+
+    # 7. Edit size per generator & k band (shares numbers with Phase 1 V5.7)
+    test_wids = {int(w) for w in splits["window_ids"]["test"]}
+    test_df = win_df[win_df["window_id"].astype(int).isin(test_wids)].reset_index(drop=True)
+    rng = random.Random(int(seed))
+    n_sample = min(int(sample_edit_n), len(test_df))
+    sample_indices = rng.sample(range(len(test_df)), n_sample) if n_sample > 0 else []
+
+    k_bands = [("k1", 1, 1), ("k2_4", 2, 4), ("k5_8", 5, 8), ("k9_12", 9, 12)]
+    methods = ("remove", "reverse", "switch", "transfer")
+    edit_rows: list[dict[str, Any]] = []
+    for idx_pos, r_idx in enumerate(sample_indices):
+        orig_elems = list(test_df.iloc[r_idx]["elements"])
+        orig_toks = elements_to_tokens(orig_elems)
+        for m_i, method in enumerate(methods):
+            for b_i, (band_lbl, k_lo, k_hi) in enumerate(k_bands):
+                sub_rng = random.Random(int(seed) + idx_pos * 131 + m_i * 31 + b_i * 7)
+                k_val = sub_rng.randint(k_lo, k_hi)
+                plag_elems, _ = apply_plagiarism_method(
+                    orig_elems, method=method, rng=sub_rng, k=k_val, max_window_quarters=32.0
+                )
+                plag_toks = elements_to_tokens(plag_elems)
+                ed = _levenshtein_distance(orig_toks, plag_toks)
+                max_len = max(len(orig_toks), len(plag_toks), 1)
+                edit_rows.append(
+                    {
+                        "method": method,
+                        "band": band_lbl,
+                        "k": int(k_val),
+                        "edit_dist": int(ed),
+                        "edit_sim": round(1.0 - float(ed) / float(max_len), 4),
+                    }
+                )
+    edit_box_df = pd.DataFrame(edit_rows)
+
+    # 8. Nearest wrong candidate distance across ALL test originals (0.01q tokens)
+    tok_test = [elements_to_tokens(list(e)) for e in test_df["elements"].tolist()]
+    song_test = test_df["song_id"].astype(str).tolist()
+    n_test = len(tok_test)
+    nn_any = np.zeros(n_test, dtype=np.int32)
+    nn_diff_song = np.zeros(n_test, dtype=np.int32)
+
+    if n_test >= 2:
+        try:
+            from rapidfuzz import process as _RFProcess
+            from rapidfuzz.distance import Levenshtein as _RFLevenshtein
+
+            tok2id: dict[tuple[int, float], int] = {}
+            for seq in tok_test:
+                for tok in seq:
+                    if tok not in tok2id:
+                        tok2id[tok] = len(tok2id)
+            if len(tok2id) + 33 < 0xD800:
+                str_test = ["".join(chr(33 + tok2id[t]) for t in seq) for seq in tok_test]
+                dmat = np.asarray(
+                    _RFProcess.cdist(
+                        str_test,
+                        str_test,
+                        scorer=_RFLevenshtein.distance,
+                        workers=-1,
+                        dtype=np.int32,
+                    ),
+                    dtype=np.int32,
+                )
+            else:
+                raise RuntimeError("Token vocabulary exceeds Unicode BMP range")
+        except Exception:
+            # Pure-Python fallback (small datasets / unit tests only)
+            dmat = np.zeros((n_test, n_test), dtype=np.int32)
+            for i in range(n_test):
+                for j in range(i + 1, n_test):
+                    d = _levenshtein_distance(tok_test[i], tok_test[j])
+                    dmat[i, j] = d
+                    dmat[j, i] = d
+
+        # Mask self-matches
+        np.fill_diagonal(dmat, 1_000_000)
+        nn_any = dmat.min(axis=1)
+
+        # Mask all same-song windows to measure unrelated cross-song crowding
+        song_arr = np.asarray(song_test)
+        for i in range(n_test):
+            diff_mask = song_arr != song_arr[i]
+            if diff_mask.any():
+                nn_diff_song[i] = int(dmat[i, diff_mask].min())
+            else:
+                nn_diff_song[i] = -1
+
+    summary = {
+        "num_songs_extracted": int(ext_df["song_id"].astype(str).nunique()),
+        "num_songs_with_windows": int(len(wins_per_song)),
+        "num_kept_windows": int(len(win_df)),
+        "num_test_windows": int(n_test),
+        "notes_per_window_mean": round(float(np.mean(notes_per_win)), 2) if notes_per_win else 0.0,
+        "notes_per_window_median": round(float(np.median(notes_per_win)), 2) if notes_per_win else 0.0,
+        "notes_per_window_p10_p90": [
+            round(float(np.percentile(notes_per_win, 10)), 1),
+            round(float(np.percentile(notes_per_win, 90)), 1),
+        ] if notes_per_win else [0.0, 0.0],
+        "elements_per_window_mean": round(float(np.mean(elems_per_win)), 2) if elems_per_win else 0.0,
+        "elements_per_window_median": round(float(np.median(elems_per_win)), 2) if elems_per_win else 0.0,
+        "rest_ratio_mean": round(float(np.mean(rest_ratios)), 4) if rest_ratios else 0.0,
+        "rest_ratio_median": round(float(np.median(rest_ratios)), 4) if rest_ratios else 0.0,
+        "global_c1_tokens_total": int(c1_total),
+        "global_c1_tokens_changed": int(c1_changed),
+        "global_c1_changed_pct": round(100.0 * c1_changed / max(c1_total, 1), 2),
+        "pitch_min": int(min(pitches)) if pitches else 0,
+        "pitch_max": int(max(pitches)) if pitches else 0,
+        "top_5_pitches": [
+            {"pitch": int(p), "name": _midi_note_to_name(int(p)), "count": int(c)}
+            for p, c in Counter(pitches).most_common(5)
+        ],
+        "wins_per_song_mean": round(float(np.mean(wins_per_song)), 2) if wins_per_song else 0.0,
+        "wins_per_song_median": round(float(np.median(wins_per_song)), 1) if wins_per_song else 0.0,
+        "wins_per_song_max": int(max(wins_per_song)) if wins_per_song else 0,
+        "top_time_signatures": dict(list(ts_counts.items())[:10]),
+        "nn_any_median": round(float(np.median(nn_any)), 1) if n_test >= 2 else 0.0,
+        "nn_any_zero_count": int((nn_any == 0).sum()) if n_test >= 2 else 0,
+        "nn_any_le3_pct": round(100.0 * float((nn_any <= 3).mean()), 2) if n_test >= 2 else 0.0,
+        "nn_diff_song_median": (
+            round(float(np.median(nn_diff_song[nn_diff_song >= 0])), 1)
+            if (n_test >= 2 and (nn_diff_song >= 0).any())
+            else 0.0
+        ),
+        "nn_diff_song_zero_count": int((nn_diff_song == 0).sum()) if n_test >= 2 else 0,
+        "nn_diff_song_le3_pct": (
+            round(100.0 * float((nn_diff_song[nn_diff_song >= 0] <= 3).mean()), 2)
+            if (n_test >= 2 and (nn_diff_song >= 0).any())
+            else 0.0
+        ),
+        "edit_box_sample_n": int(n_sample),
+    }
+
+    return {
+        "summary": summary,
+        "notes_per_win": np.asarray(notes_per_win, dtype=np.int32),
+        "elems_per_win": np.asarray(elems_per_win, dtype=np.int32),
+        "pitches": np.asarray(pitches, dtype=np.int16),
+        "durations_r": np.asarray(durations_r, dtype=np.float32),
+        "rest_ratios": np.asarray(rest_ratios, dtype=np.float32),
+        "ts_counts": ts_counts,
+        "wins_per_song": np.asarray(wins_per_song, dtype=np.int32),
+        "edit_box_df": edit_box_df,
+        "nn_any_dist": nn_any,
+        "nn_diff_song_dist": nn_diff_song[nn_diff_song >= 0] if n_test >= 2 else np.zeros(0, dtype=np.int32),
+    }
+
+
+def plot_step6_charts(
+    stats_data: dict[str, Any],
+    out_dir: str | Path,
+) -> list[tuple[str, Path]]:
+    """Generate and save all 8 Step 6 PNG charts to `out_dir`; return `(title, path)` list."""
+    import matplotlib.pyplot as plt
+
+    dest = Path(out_dir)
+    dest.mkdir(parents=True, exist_ok=True)
+    s = stats_data["summary"]
+    saved: list[tuple[str, Path]] = []
+
+    def _save(fig: Any, fname: str, title: str) -> None:
+        p = dest / fname
+        fig.tight_layout()
+        fig.savefig(p, dpi=130, bbox_inches="tight")
+        plt.show()
+        plt.close(fig)
+        saved.append((title, p))
+
+    # 1. Notes (and elements) per window
+    fig, ax = plt.subplots(figsize=(10.5, 4.2))
+    ax.hist(stats_data["notes_per_win"], bins=45, color="#2563eb", alpha=0.65, label=f"Pitched notes (mean={s['notes_per_window_mean']}, med={s['notes_per_window_median']})")
+    ax.hist(stats_data["elems_per_win"], bins=45, color="#94a3b8", alpha=0.40, label=f"All elements incl. rests (mean={s['elements_per_window_mean']}, med={s['elements_per_window_median']})")
+    ax.axvline(40, color="#dc2626", linestyle="--", lw=1.6, label="Paper rule-of-thumb (~40 notes)")
+    ax.axvline(s["notes_per_window_median"], color="#1d4ed8", linestyle=":", lw=1.6)
+    ax.set_xlabel("Count per 8-bar window")
+    ax.set_ylabel("Number of windows")
+    ax.set_title("1. Notes & Elements per Kept Window (Full Dataset)")
+    ax.legend()
+    ax.grid(True, axis="y", alpha=0.28)
+    _save(fig, "01_notes_per_window.png", "Notes per Window")
+
+    # 2. Pitch distribution
+    fig, ax = plt.subplots(figsize=(10.5, 4.2))
+    p_arr = stats_data["pitches"]
+    if p_arr.size:
+        bins = np.arange(max(0, int(p_arr.min()) - 1), min(128, int(p_arr.max()) + 2)) - 0.5
+        ax.hist(p_arr, bins=bins, color="#059669", alpha=0.82)
+        c_ticks = [p for p in range(0, 128, 12) if int(p_arr.min()) - 2 <= p <= int(p_arr.max()) + 2]
+        ax.set_xticks(c_ticks)
+        ax.set_xticklabels([f"{p} ({_midi_note_to_name(p)})" for p in c_ticks])
+    ax.set_xlabel("MIDI pitch")
+    ax.set_ylabel("Note count")
+    ax.set_title(f"2. Pitch Distribution Across All Kept Windows (range {s['pitch_min']}–{s['pitch_max']})")
+    ax.grid(True, axis="y", alpha=0.28)
+    _save(fig, "02_pitch_distribution.png", "Pitch Distribution")
+
+    # 3. Log-scale duration R with 0.1-beat grid marked
+    fig, ax = plt.subplots(figsize=(10.5, 4.2))
+    d_arr = stats_data["durations_r"]
+    d_pos = d_arr[(d_arr > 0) & np.isfinite(d_arr)]
+    if d_pos.size:
+        log_bins = np.logspace(np.log10(max(d_pos.min(), 1e-4)), np.log10(max(d_pos.max(), 8.0)), 60)
+        ax.hist(d_pos, bins=log_bins, color="#7c3aed", alpha=0.78)
+        ax.set_xscale("log")
+        y_top = ax.get_ylim()[1]
+        for g in (0.1, 0.2, 0.3, 0.5, 1.0, 2.0, 4.0):
+            ax.axvline(g, color="#f59e0b", linestyle="--", lw=1.1, alpha=0.8)
+            ax.text(g, y_top * 0.94, f"{g:g}q", rotation=90, va="top", ha="right", fontsize=7.5, color="#b45309")
+    ax.set_xlabel("Scaled duration R (quarter notes, log scale; orange = 0.1-beat grid landmarks)")
+    ax.set_ylabel("Element count")
+    ax.set_title(f"3. Duration (R) Distribution — {s['global_c1_changed_pct']:.1f}% of all elements change under 0.01q → 0.1q C1 grid")
+    ax.grid(True, axis="y", alpha=0.28)
+    _save(fig, "03_durations_log_scale.png", "Durations (Log Scale)")
+
+    # 4. Rest fraction per window
+    fig, ax = plt.subplots(figsize=(10.5, 4.2))
+    ax.hist(stats_data["rest_ratios"], bins=40, range=(0.0, 1.0), color="#f59e0b", alpha=0.82, edgecolor="#78350f", lw=0.4)
+    ax.axvline(0.80, color="#dc2626", linestyle="--", lw=1.8, label="D5 filter limit (0.80)")
+    ax.set_xlabel("Rest fraction (count-based)")
+    ax.set_ylabel("Number of windows")
+    ax.set_title(f"4. Rest Fraction per Kept Window (mean={s['rest_ratio_mean']:.3f}, median={s['rest_ratio_median']:.3f})")
+    ax.legend()
+    ax.grid(True, axis="y", alpha=0.28)
+    _save(fig, "04_rest_fraction.png", "Rest Fraction")
+
+    # 5. Time signatures (top 10)
+    fig, ax = plt.subplots(figsize=(10.5, 4.2))
+    top_ts = list(stats_data["ts_counts"].items())[:10]
+    if top_ts:
+        labels, counts = zip(*top_ts)
+        bars = ax.bar(labels, counts, color="#0284c7", alpha=0.86)
+        ax.set_yscale("log")
+        for b, c in zip(bars, counts):
+            ax.text(b.get_x() + b.get_width() / 2.0, c, f"{c:,}", ha="center", va="bottom", fontsize=8)
+    ax.set_xlabel("Time signature (num/den)")
+    ax.set_ylabel("Bar count (log scale)")
+    ax.set_title("5. Bar Counts by Time Signature (Top 10, Full Extracted Dataset)")
+    ax.grid(True, axis="y", alpha=0.28)
+    _save(fig, "05_time_signatures.png", "Time Signatures")
+
+    # 6. Windows per song
+    fig, ax = plt.subplots(figsize=(10.5, 4.2))
+    ax.hist(stats_data["wins_per_song"], bins=50, color="#0d9488", alpha=0.82)
+    ax.axvline(s["wins_per_song_median"], color="#0f172a", linestyle="--", lw=1.4, label=f"median={s['wins_per_song_median']}")
+    ax.axvline(s["wins_per_song_mean"], color="#dc2626", linestyle=":", lw=1.6, label=f"mean={s['wins_per_song_mean']}")
+    ax.set_xlabel("Kept 8-bar windows per song")
+    ax.set_ylabel("Number of songs")
+    ax.set_title(f"6. Kept Windows per Song (n={s['num_songs_with_windows']:,} songs, max={s['wins_per_song_max']})")
+    ax.legend()
+    ax.grid(True, axis="y", alpha=0.28)
+    _save(fig, "06_windows_per_song.png", "Windows per Song")
+
+    # 7. Box plots of actual edit distance per generator and k band (V5.7)
+    edf = stats_data["edit_box_df"]
+    fig, axes = plt.subplots(1, 4, figsize=(14.5, 4.2), sharey=True)
+    bands = ["k1", "k2_4", "k5_8", "k9_12"]
+    for ax, method in zip(axes, ("remove", "reverse", "switch", "transfer")):
+        data = [edf[(edf["method"] == method) & (edf["band"] == b)]["edit_dist"].tolist() for b in bands]
+        ax.boxplot(
+            data, tick_labels=bands, showfliers=False, patch_artist=True,
+            boxprops=dict(facecolor="#93c5fd", edgecolor="#1e3a8a"),
+        )
+        ax.set_title(method.upper(), fontweight="bold")
+        ax.grid(True, axis="y", alpha=0.3)
+        if method == "remove":
+            ax.set_ylabel("Actual Levenshtein edit distance (tokens)")
+    fig.suptitle(f"7. Actual Edit Distance per Generator & Severity Band (V5.7, n={s['edit_box_sample_n']} test windows)", fontweight="bold", y=1.02)
+    _save(fig, "07_edit_distance_boxplots.png", "Edit Distance Boxplots")
+
+    # 8. Nearest wrong candidate edit distance (same-pool vs different-song!)
+    fig, ax = plt.subplots(figsize=(10.5, 4.4))
+    max_x = int(min(60, max(stats_data["nn_any_dist"].max(initial=10), stats_data["nn_diff_song_dist"].max(initial=10))))
+    bins_nn = np.arange(0, max_x + 2) - 0.5
+    ax.hist(
+        np.clip(stats_data["nn_any_dist"], 0, max_x),
+        bins=bins_nn, color="#ef4444", alpha=0.52,
+        label=f"Any other test window (med={s['nn_any_median']}, ed=0: {s['nn_any_zero_count']}, ≤3: {s['nn_any_le3_pct']}%)",
+    )
+    if stats_data["nn_diff_song_dist"].size:
+        ax.hist(
+            np.clip(stats_data["nn_diff_song_dist"], 0, max_x),
+            bins=bins_nn, color="#2563eb", alpha=0.52,
+            label=f"Different song only (med={s['nn_diff_song_median']}, ed=0: {s['nn_diff_song_zero_count']}, ≤3: {s['nn_diff_song_le3_pct']}%)",
+        )
+    ax.set_xlabel(f"Min Levenshtein edit distance to nearest wrong candidate (clipped at {max_x})")
+    ax.set_ylabel("Number of test query windows")
+    ax.set_title(f"8. Nearest Wrong Candidate Distance (n={s['num_test_windows']:,} test originals)")
+    ax.legend()
+    ax.grid(True, axis="y", alpha=0.28)
+    _save(fig, "08_nearest_wrong_candidate_distance.png", "Nearest Wrong Candidate Distance")
+
+    return saved
 
 
 def main() -> None:
