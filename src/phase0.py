@@ -2083,7 +2083,7 @@ def plot_window_feature_views(
     views: dict[str, Any],
     title: str | None = None,
     save_path: str | Path | None = None,
-    figsize: tuple[float, float] = (13.5, 9.6),
+    figsize: tuple[float, float] = (13.8, 13.8),
 ) -> Any:
     """Plot all 7 aligned representations of a single 8-bar window in one figure."""
     import matplotlib.pyplot as plt
@@ -2100,7 +2100,12 @@ def plot_window_feature_views(
     p_hi = min(127, int(pitched["pitch"].max()) + 4) if not pitched.empty else 72
 
     fig = plt.figure(figsize=figsize)
-    gs = fig.add_gridspec(5, 1, height_ratios=[1.5, 1.55, 1.05, 1.15, 1.35], hspace=0.48)
+    gs = fig.add_gridspec(
+        5, 1,
+        height_ratios=[1.35, 1.35, 1.0, 1.85, 2.05],
+        hspace=0.42,
+        left=0.06, right=0.98, top=0.94, bottom=0.03,
+    )
 
     # Row 1: Original reference notes (with rests shaded)
     ax0 = fig.add_subplot(gs[0])
@@ -2117,16 +2122,18 @@ def plot_window_feature_views(
     ax0.set_xlim(0, win_q)
     ax0.set_ylim(p_lo, p_hi)
     ax0.set_ylabel("MIDI pitch")
+    ax0.tick_params(axis="x", labelbottom=False)
     ax0.set_title(
         f"1. Original Reference Notes ({len(raw_df)} elements, {len(pitched)} notes, {len(raw_df)-len(pitched)} rests; overflow>32q={views['overflow_32q']})",
         loc="left",
         fontsize=10.5,
         fontweight="bold",
+        pad=6,
     )
 
     # Row 2: Exact 128x320 CNN piano-roll image (zoomed pitch band shown + full note count)
     ax1 = fig.add_subplot(gs[1], sharex=ax0)
-    # Show full pitch axis inverted correctly (row = 127 - pitch -> pitch 0 at bottom)
+    # Invert rows so pitch 0 is at the bottom (row = 127 - pitch)
     img_pitch_up = img[::-1, :]
     ax1.imshow(
         img_pitch_up,
@@ -2140,11 +2147,13 @@ def plot_window_feature_views(
     for b in range(9):
         ax1.axvline(b * 4.0, color="#ef4444", linestyle=":", lw=0.7, alpha=0.45)
     ax1.set_ylabel("MIDI pitch")
+    ax1.tick_params(axis="x", labelbottom=False)
     ax1.set_title(
         f"2. MPD-S CNN Input Image — 128×320 binary (0.1-beat cols, {views['lit_pixels']} lit pixels; zoomed y={p_lo}..{p_hi})",
         loc="left",
         fontsize=10.5,
         fontweight="bold",
+        pad=6,
     )
 
     # Row 3: C1 Timing Difference (0.01q stored vs 0.1q image grid) along beat axis
@@ -2157,22 +2166,23 @@ def plot_window_feature_views(
     bar_cols = ["#f59e0b" if i in changed_set else "#10b981" for i in range(len(raw_df))]
     ax2.axhline(0.0, color="#475569", lw=0.9)
     ax2.vlines(xs, [0.0] * len(xs), diffs, colors=bar_cols, linewidth=2.4, alpha=0.9)
-    ax2.scatter(xs, diffs, c=bar_cols, s=20, zorder=4)
+    ax2.scatter(xs, diffs, c=bar_cols, s=22, zorder=4)
     ax2.set_ylabel("Δ dur (q)")
-    ax2.set_xlabel("Position in window (quarter notes; 8 bars = 32q, 1 pixel = 0.1q)")
+    ax2.set_xlabel("Position in window (quarter notes; 8 bars = 32q, 1 pixel = 0.1q)", labelpad=5)
     ax2.set_title(
         f"3. C1 Duration Shift: (0.1q grid − 0.01q baseline) — {views['c1_changed_count']}/{len(raw_df)} tokens change ({views['c1_changed_pct']:.1f}%)",
         loc="left",
         fontsize=10.5,
         fontweight="bold",
+        pad=6,
     )
     ax2.set_xticks([b * 4.0 for b in range(9)])
-    ax2.set_xticklabels([f"Bar {b}\n({b*4}q)" for b in range(9)], fontsize=8.5)
+    ax2.set_xticklabels([f"Bar {b} ({b*4}q)" for b in range(9)], fontsize=8.5)
     ax2.grid(True, axis="y", linestyle=":", alpha=0.35)
 
     # Row 4: Symbolic Tokens (0.01q vs 0.1q vs pitch-only vs intervals)
     ax3 = fig.add_subplot(gs[3])
-    ax3.axis("off")
+    ax3.set_axis_off()
     tok001_str = [f"({'R' if p < 0 else p},{d:.2f})" for p, d in views["tokens_001"]]
     tok01_str = [
         f"*({'R' if p < 0 else p},{d:.1f})*" if i in changed_set else f"({'R' if p < 0 else p},{d:.1f})"
@@ -2190,35 +2200,44 @@ def plot_window_feature_views(
         f"4d. Interval Sequence:  {' '.join(int_str[:24])}{' …' if len(int_str) > 24 else ''}"
     )
     ax3.text(
-        0.0, 0.96, block_txt,
-        va="top", ha="left", family="monospace", fontsize=8.4,
-        bbox=dict(boxstyle="round,pad=0.55", facecolor="#f8fafc", edgecolor="#cbd5e1"),
+        0.0, 0.94, block_txt,
+        va="top", ha="left", family="monospace", fontsize=8.7, linespacing=1.42,
+        bbox=dict(boxstyle="round,pad=0.6", facecolor="#f8fafc", edgecolor="#cbd5e1"),
         transform=ax3.transAxes,
     )
 
-    # Row 5: Top 3-grams with counts (0.01q vs 0.1q)
+    # Row 5: Top 3-grams with counts (0.01q vs 0.1q side-by-side columns!)
     ax4 = fig.add_subplot(gs[4])
-    ax4.axis("off")
+    ax4.set_axis_off()
     top_001 = views["ngrams_001"].most_common(6)
     top_01 = views["ngrams_01"].most_common(6)
+
     def _fmt_gram(g: tuple[tuple[int, float], ...], cnt: int, dp: int) -> str:
         inner = ",".join(f"({'R' if p < 0 else p},{d:.{dp}f})" for p, d in g)
-        return f"  [{cnt}×] ({inner})"
+        return f"[{cnt}×] ({inner})"
 
-    g_txt = (
-        f"5. Top 3-Grams (unique 0.01q = {views['unique_ngrams_001']} | unique 0.1q = {views['unique_ngrams_01']})\n"
-        f"   — Note: changing 1 single token alters up to 3 overlapping 3-grams —\n"
-        f"   Current (0.01q):\n" + ("\n".join(_fmt_gram(g, c, 2) for g, c in top_001) or "  (none)") + "\n"
-        f"   C1 Grid (0.1q):\n" + ("\n".join(_fmt_gram(g, c, 1) for g, c in top_01) or "  (none)")
+    left_col = "Current (0.01q precision):\n" + ("\n".join(_fmt_gram(g, c, 2) for g, c in top_001) or "(none)")
+    right_col = "C1 Grid (0.1q piano-roll grid):\n" + ("\n".join(_fmt_gram(g, c, 1) for g, c in top_01) or "(none)")
+
+    ax4.text(
+        0.0, 0.96,
+        f"5. Top 3-Grams (unique 0.01q = {views['unique_ngrams_001']} | unique 0.1q = {views['unique_ngrams_01']}) — changing 1 token alters up to 3 overlapping 3-grams",
+        va="top", ha="left", fontsize=10.0, fontweight="bold", transform=ax4.transAxes,
     )
     ax4.text(
-        0.0, 0.97, g_txt,
-        va="top", ha="left", family="monospace", fontsize=8.1,
-        bbox=dict(boxstyle="round,pad=0.55", facecolor="#f1f5f9", edgecolor="#cbd5e1"),
+        0.0, 0.81, left_col,
+        va="top", ha="left", family="monospace", fontsize=8.4, linespacing=1.45,
+        bbox=dict(boxstyle="round,pad=0.6", facecolor="#f1f5f9", edgecolor="#cbd5e1"),
+        transform=ax4.transAxes,
+    )
+    ax4.text(
+        0.51, 0.81, right_col,
+        va="top", ha="left", family="monospace", fontsize=8.4, linespacing=1.45,
+        bbox=dict(boxstyle="round,pad=0.6", facecolor="#fef3c7", edgecolor="#f59e0b"),
         transform=ax4.transAxes,
     )
 
-    fig.suptitle(title or "Phase 0 Step 4 — Aligned Feature Views", fontsize=13.0, y=0.995)
+    fig.suptitle(title or "Phase 0 Step 4 — Aligned Feature Views", fontsize=13.0, fontweight="bold", y=0.982)
     if save_path is not None:
         out_p = Path(save_path)
         out_p.parent.mkdir(parents=True, exist_ok=True)
