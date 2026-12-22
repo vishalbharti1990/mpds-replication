@@ -5,10 +5,12 @@ Implements Step 0 (stratified 12-song / 36-window sample selection), Step 1
 FluidSynth audio preview), Step 2 (music21 extraction table, raw-vs-extracted
 overlay, round-trip MIDI rebuild, and back-to-back piano audio check), Step 3
 (time-signature scaling before/after, 8-bar window map, rest/duplicate filter
-log, 4-bar overlap view, and kept-vs-duplicate audio check), and Step 4
-(aligned multi-representation feature views across CNN, 0.01q, 0.1q C1 grid,
-pitch-only, interval sequence, and 3-gram baselines).
-Subsequent Phase 0 inspection helpers will be added as each step is reviewed.
+log, 4-bar overlap view, and kept-vs-duplicate audio check), Step 4 (aligned
+multi-representation feature views across CNN, 0.01q, 0.1q C1 grid, pitch-only,
+interval sequence, and 3-gram baselines), and Step 5 (original vs. synthetic
+plagiarized copies: diff piano roll, aligned diff table, 4×4 severity strip,
+E7 transpose pair, and back-to-back piano audio).
+Step 6 (dataset-level statistics) will be added next after Step 5 review.
 
 Design intent:
 - Phase 0 audits the full preprocessing pipeline (MIDI -> extracted elements
@@ -2279,6 +2281,329 @@ def summarize_step4_features(
                 }
             )
     return pd.DataFrame(rows)
+
+
+# ======================================================================
+# Step 5: Original vs. synthetic plagiarized copies & severity strip
+# ======================================================================
+
+
+def _levenshtein_distance(seq_a: list[Any], seq_b: list[Any]) -> int:
+    """Exact token-level Levenshtein edit distance."""
+    la, lb = len(seq_a), len(seq_b)
+    dp = list(range(lb + 1))
+    for i in range(1, la + 1):
+        prev = dp[0]
+        dp[0] = i
+        a_i = seq_a[i - 1]
+        for j in range(1, lb + 1):
+            cur = dp[j]
+            cost = 0 if a_i == seq_b[j - 1] else 1
+            dp[j] = min(dp[j] + 1, dp[j - 1] + 1, prev + cost)
+            prev = cur
+    return dp[lb]
+
+
+def _diff_pitched_elements(
+    orig_elems: list[dict[str, Any]],
+    plag_elems: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Partition pitched elements into `(unchanged, removed_only_in_orig, added_only_in_plag)`.
+
+    Uses exact `(round(onset, 3), round(duration, 3), pitch)` multiset matching so
+    shifted, swapped, reversed, or transposed notes highlight cleanly in red/blue.
+    """
+    from collections import Counter
+
+    def _key(el: dict[str, Any]) -> tuple[float, float, int]:
+        return (round(float(el["onset"]), 3), round(float(el["duration"]), 3), int(el["pitch"]))
+
+    orig_p = [e for e in orig_elems if int(e["pitch"]) >= 0]
+    plag_p = [e for e in plag_elems if int(e["pitch"]) >= 0]
+    c_orig = Counter(_key(e) for e in orig_p)
+    c_plag = Counter(_key(e) for e in plag_p)
+    common = c_orig & c_plag
+
+    rem_common = Counter(common)
+    unchanged, removed = [], []
+    for e in orig_p:
+        k = _key(e)
+        if rem_common[k] > 0:
+            unchanged.append(e)
+            rem_common[k] -= 1
+        else:
+            removed.append(e)
+
+    add_common = Counter(common)
+    added = []
+    for e in plag_p:
+        k = _key(e)
+        if add_common[k] > 0:
+            add_common[k] -= 1
+        else:
+            added.append(e)
+
+    return unchanged, removed, added
+
+
+def generate_step5_suite(
+    elements: list[dict[str, Any]],
+    seed: int = 42,
+    k_bands: list[tuple[str, int, int]] | None = None,
+) -> list[dict[str, Any]]:
+    """Generate 4 generators × 4 severity levels (16 pairs) + 1 E7 transpose pair.
+
+    Reuses `apply_plagiarism_method` from `src/data/plagiarize.py` verbatim.
+    """
+    from src.baselines import elements_to_tokens
+    from src.data.plagiarize import apply_plagiarism_method
+
+    bands = k_bands or [
+        ("k1", 1, 1),
+        ("k2_4", 2, 4),
+        ("k5_8", 5, 8),
+        ("k9_12", 9, 12),
+    ]
+    methods = ("remove", "reverse", "switch", "transfer")
+    orig_toks = elements_to_tokens(elements)
+    orig_pitches = [int(e["pitch"]) for e in elements]
+
+    results: list[dict[str, Any]] = []
+    for m_idx, method in enumerate(methods):
+        for b_idx, (band_label, k_lo, k_hi) in enumerate(bands):
+            rng = random.Random(int(seed) + m_idx * 101 + b_idx * 17)
+            k_val = rng.randint(k_lo, k_hi)
+            plag_elems, used_method = apply_plagiarism_method(
+                elements, method=method, rng=rng, k=k_val, max_window_quarters=32.0
+            )
+            unch, rem, add = _diff_pitched_elements(elements, plag_elems)
+            plag_toks = elements_to_tokens(plag_elems)
+            plag_pitches = [int(e["pitch"]) for e in plag_elems]
+            ed_001 = _levenshtein_distance(orig_toks, plag_toks)
+            ed_p = _levenshtein_distance(orig_pitches, plag_pitches)
+            max_len = max(len(orig_toks), len(plag_toks), 1)
+            results.append(
+                {
+                    "method": method,
+                    "used_method": used_method,
+                    "band": band_label,
+                    "k": int(k_val),
+                    "orig_elements": elements,
+                    "plag_elements": plag_elems,
+                    "n_orig_notes": len(unch) + len(rem),
+                    "n_unchanged": len(unch),
+                    "n_removed_orig": len(rem),
+                    "n_added_plag": len(add),
+                    "edit_dist_001": int(ed_001),
+                    "edit_sim_001": round(1.0 - float(ed_001) / float(max_len), 4),
+                    "edit_dist_pitch": int(ed_p),
+                }
+            )
+
+    # E7 zero-shot transpose pair
+    rng_tr = random.Random(int(seed) + 999)
+    plag_tr, used_tr = apply_plagiarism_method(
+        elements, method="transpose", rng=rng_tr, k=1, max_window_quarters=32.0
+    )
+    unch, rem, add = _diff_pitched_elements(elements, plag_tr)
+    plag_toks = elements_to_tokens(plag_tr)
+    plag_pitches = [int(e["pitch"]) for e in plag_tr]
+    ed_001 = _levenshtein_distance(orig_toks, plag_toks)
+    ed_p = _levenshtein_distance(orig_pitches, plag_pitches)
+    max_len = max(len(orig_toks), len(plag_toks), 1)
+    # Infer semitone delta from first pitched note
+    first_orig_p = next((int(e["pitch"]) for e in elements if int(e["pitch"]) >= 0), None)
+    first_plag_p = next((int(e["pitch"]) for e in plag_tr if int(e["pitch"]) >= 0), None)
+    shift_st = (first_plag_p - first_orig_p) if (first_orig_p is not None and first_plag_p is not None) else 0
+    results.append(
+        {
+            "method": "transpose",
+            "used_method": used_tr,
+            "band": f"E7 ({shift_st:+d} st)",
+            "k": abs(shift_st),
+            "orig_elements": elements,
+            "plag_elements": plag_tr,
+            "n_orig_notes": len(unch) + len(rem),
+            "n_unchanged": len(unch),
+            "n_removed_orig": len(rem),
+            "n_added_plag": len(add),
+            "edit_dist_001": int(ed_001),
+            "edit_sim_001": round(1.0 - float(ed_001) / float(max_len), 4),
+            "edit_dist_pitch": int(ed_p),
+        }
+    )
+    return results
+
+
+def plot_diff_piano_roll(
+    orig_elems: list[dict[str, Any]],
+    plag_elems: list[dict[str, Any]],
+    title: str | None = None,
+    save_path: str | Path | None = None,
+    ax: Any | None = None,
+    compact: bool = False,
+    figsize: tuple[float, float] = (12.5, 3.8),
+) -> Any:
+    """Overlay original vs. copy: unchanged = grey, removed (orig) = red, added/moved (copy) = blue."""
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import LineCollection
+    from matplotlib.lines import Line2D
+
+    unch, rem, add = _diff_pitched_elements(orig_elems, plag_elems)
+    created_fig = None
+    if ax is None:
+        created_fig, ax = plt.subplots(figsize=figsize)
+
+    def _segs(elist: list[dict[str, Any]]) -> list[list[tuple[float, int]]]:
+        return [
+            [(float(e["onset"]), int(e["pitch"])), (float(e["onset"]) + float(e["duration"]), int(e["pitch"]))]
+            for e in elist
+        ]
+
+    all_p = [int(e["pitch"]) for e in (unch + rem + add)]
+    p_lo = max(0, min(all_p) - 3) if all_p else 48
+    p_hi = min(127, max(all_p) + 3) if all_p else 72
+
+    if unch:
+        ax.add_collection(LineCollection(_segs(unch), colors=["#94a3b8"], linewidths=3.6 if not compact else 2.6, alpha=0.72, zorder=2))
+    if rem:
+        ax.add_collection(LineCollection(_segs(rem), colors=["#dc2626"], linewidths=4.2 if not compact else 3.0, alpha=0.90, zorder=3))
+    if add:
+        ax.add_collection(LineCollection(_segs(add), colors=["#2563eb"], linewidths=3.0 if not compact else 2.2, alpha=0.92, zorder=4))
+
+    for b in range(9):
+        ax.axvline(b * 4.0, color="#64748b", linestyle=":", lw=0.7, alpha=0.45, zorder=1)
+    ax.set_xlim(0.0, 32.0)
+    ax.set_ylim(p_lo, p_hi)
+    if title:
+        ax.set_title(title, fontsize=9.0 if compact else 11.0, fontweight="bold" if not compact else "normal", pad=4)
+    if not compact:
+        ax.set_xlabel("Position in 8-bar window (quarter notes)")
+        ax.set_ylabel("MIDI pitch")
+        handles = [
+            Line2D([0], [0], color="#94a3b8", lw=3.6, label=f"Unchanged ({len(unch)})"),
+            Line2D([0], [0], color="#dc2626", lw=4.2, label=f"Removed / moved-from ({len(rem)})"),
+            Line2D([0], [0], color="#2563eb", lw=3.0, label=f"Added / moved-to ({len(add)})"),
+        ]
+        ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8.5, frameon=True)
+        created_fig.tight_layout()
+        if save_path is not None:
+            out_p = Path(save_path)
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            created_fig.savefig(out_p, dpi=130, bbox_inches="tight")
+        return created_fig
+    return ax
+
+
+def plot_severity_strip(
+    suite_rows: list[dict[str, Any]],
+    title: str | None = None,
+    save_path: str | Path | None = None,
+    figsize: tuple[float, float] = (15.0, 9.2),
+) -> Any:
+    """Plot a 4×4 grid of diff piano rolls (`remove/reverse/switch/transfer` × `k1/k2_4/k5_8/k9_12`)."""
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    methods = ("remove", "reverse", "switch", "transfer")
+    bands = ("k1", "k2_4", "k5_8", "k9_12")
+    lookup = {(r["method"], r["band"]): r for r in suite_rows}
+
+    fig, axes = plt.subplots(4, 4, figsize=figsize, sharex=True, sharey=True)
+    for r_i, method in enumerate(methods):
+        for c_i, band in enumerate(bands):
+            ax = axes[r_i, c_i]
+            item = lookup.get((method, band))
+            if item is None:
+                ax.set_axis_off()
+                continue
+            sub_title = (
+                f"{band} (k={item['k']}) | ed={item['edit_dist_001']} "
+                f"(Δ:{item['n_removed_orig']}−/{item['n_added_plag']}+)"
+            )
+            plot_diff_piano_roll(
+                item["orig_elements"],
+                item["plag_elements"],
+                title=sub_title,
+                ax=ax,
+                compact=True,
+            )
+            if c_i == 0:
+                ax.set_ylabel(f"{method.upper()}\npitch", fontsize=9.5, fontweight="bold")
+            if r_i == 3:
+                ax.set_xticks([0, 8, 16, 24, 32])
+                ax.set_xlabel("quarters", fontsize=8.5)
+
+    handles = [
+        Line2D([0], [0], color="#94a3b8", lw=3.2, label="Unchanged"),
+        Line2D([0], [0], color="#dc2626", lw=3.6, label="Removed / moved-from (original)"),
+        Line2D([0], [0], color="#2563eb", lw=2.8, label="Added / moved-to (plagiarized copy)"),
+    ]
+    fig.legend(handles=handles, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 0.965), frameon=True, fontsize=9.5)
+    fig.suptitle(title or "Phase 0 Step 5 — 4×4 Severity Strip (unchanged=grey, removed=red, added/moved=blue)", fontsize=13.0, fontweight="bold", y=0.995)
+    fig.tight_layout(rect=[0.0, 0.0, 1.0, 0.935])
+    if save_path is not None:
+        out_p = Path(save_path)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out_p, dpi=130, bbox_inches="tight")
+    return fig
+
+
+def build_aligned_diff_table(
+    orig_elems: list[dict[str, Any]],
+    plag_elems: list[dict[str, Any]],
+) -> pd.DataFrame:
+    """Align original and copy `(pitch, round(dur, 2))` token sequences and mark changed rows."""
+    import difflib
+    from src.baselines import elements_to_tokens
+
+    t_orig = elements_to_tokens(orig_elems)
+    t_plag = elements_to_tokens(plag_elems)
+    sm = difflib.SequenceMatcher(a=t_orig, b=t_plag, autojunk=False)
+    rows: list[dict[str, Any]] = []
+
+    def _fmt(tok: tuple[int, float]) -> str:
+        p, d = tok
+        return f"REST ({d:.2f}q)" if p < 0 else f"{_midi_note_to_name(p)} [{p}] ({d:.2f}q)"
+
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            for k in range(i2 - i1):
+                rows.append({"op": "=", "orig_idx": i1 + k, "original": _fmt(t_orig[i1 + k]), "copy_idx": j1 + k, "copy": _fmt(t_plag[j1 + k])})
+        elif tag == "replace":
+            span = max(i2 - i1, j2 - j1)
+            for k in range(span):
+                o_i = (i1 + k) if (i1 + k) < i2 else None
+                c_i = (j1 + k) if (j1 + k) < j2 else None
+                rows.append({
+                    "op": "~",
+                    "orig_idx": o_i,
+                    "original": _fmt(t_orig[o_i]) if o_i is not None else "—",
+                    "copy_idx": c_i,
+                    "copy": _fmt(t_plag[c_i]) if c_i is not None else "—",
+                })
+        elif tag == "delete":
+            for k in range(i1, i2):
+                rows.append({"op": "−", "orig_idx": k, "original": _fmt(t_orig[k]), "copy_idx": None, "copy": "—"})
+        elif tag == "insert":
+            for k in range(j1, j2):
+                rows.append({"op": "+", "orig_idx": None, "original": "—", "copy_idx": k, "copy": _fmt(t_plag[k])})
+    return pd.DataFrame(rows)
+
+
+def render_plag_audio_pair(
+    orig_elems: list[dict[str, Any]],
+    plag_elems: list[dict[str, Any]],
+    bpm: float = 120.0,
+    gap_seconds: float = 0.6,
+    sr: int = 16000,
+    sf2_path: str | Path | None = None,
+) -> tuple[np.ndarray, int]:
+    """Render Original -> silence gap -> Plagiarized copy back to back on neutral piano."""
+    w_orig, sr_o = render_window_audio(orig_elems, bpm=bpm, sr=sr, sf2_path=sf2_path)
+    w_plag, _ = render_window_audio(plag_elems, bpm=bpm, sr=sr, sf2_path=sf2_path)
+    gap = np.zeros(int(float(gap_seconds) * sr_o), dtype=np.float32)
+    return np.concatenate([w_orig, gap, w_plag]), sr_o
 
 
 def main() -> None:

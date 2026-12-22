@@ -12,8 +12,10 @@ import pytest
 
 from src.model import load_config
 from src.phase0 import (
+    build_aligned_diff_table,
     build_window_feature_views,
     compute_roundtrip_report,
+    generate_step5_suite,
     inspect_raw_midi_tracks,
     replay_song_segmentation,
     select_phase0_sample,
@@ -285,3 +287,23 @@ def test_build_window_feature_views_c1_diff(config: dict) -> None:
     assert v["intervals"] == [4, 3]
     assert v["unique_ngrams_001"] == 2
     assert v["unique_ngrams_01"] == 2
+
+
+def test_generate_step5_suite_and_diff_table() -> None:
+    """Verify Step 5 builds 16 generator×severity pairs + 1 E7 transpose pair with valid diffs."""
+    elems = [
+        {"onset": float(i * 2), "duration": 2.0, "pitch": 60 + (i % 7)}
+        for i in range(16)
+    ]
+    suite = generate_step5_suite(elems, seed=42)
+    assert len(suite) == 17  # 4 methods * 4 bands + 1 transpose
+    for row in suite:
+        assert row["n_removed_orig"] > 0 or row["n_added_plag"] > 0
+
+    rem_k1 = next(r for r in suite if r["method"] == "remove" and r["band"] == "k1")
+    diff_df = build_aligned_diff_table(rem_k1["orig_elements"], rem_k1["plag_elements"])
+    assert (diff_df["op"] != "=").sum() >= 1
+
+    tr_row = next(r for r in suite if r["method"] == "transpose")
+    assert tr_row["k"] >= 1
+    assert tr_row["edit_dist_pitch"] == len(elems)
