@@ -3,9 +3,11 @@
 Implements Step 0 (stratified 12-song / 36-window sample selection), Step 1
 (raw MIDI inspection, all-tracks piano roll, time-signature/tempo map, and
 FluidSynth audio preview), Step 2 (music21 extraction table, raw-vs-extracted
-overlay, round-trip MIDI rebuild, and back-to-back piano audio check), and
-Step 3 (time-signature scaling before/after, 8-bar window map, rest/duplicate
-filter log, 4-bar overlap view, and kept-vs-duplicate audio check).
+overlay, round-trip MIDI rebuild, and back-to-back piano audio check), Step 3
+(time-signature scaling before/after, 8-bar window map, rest/duplicate filter
+log, 4-bar overlap view, and kept-vs-duplicate audio check), and Step 4
+(aligned multi-representation feature views across CNN, 0.01q, 0.1q C1 grid,
+pitch-only, interval sequence, and 3-gram baselines).
 Subsequent Phase 0 inspection helpers will be added as each step is reviewed.
 
 Design intent:
@@ -1970,6 +1972,294 @@ def render_window_audio(
         return np.zeros(sr, dtype=np.float32), sr
     end_sec = max(n[1] for n in notes)
     return _synth_notes_piano(notes, 0.0, end_sec, sr, sf2), sr
+
+
+# ======================================================================
+# Step 4: Aligned feature views across every method
+# ======================================================================
+
+
+def build_window_feature_views(
+    elements: list[dict[str, Any]],
+    config: dict[str, Any],
+) -> dict[str, Any]:
+    """Compute every representation used by CNN and symbolic baselines for one window.
+
+    Reuses `render_from_config` / `quantize_time_col` (`src/data/render.py`) and
+    `elements_to_tokens` / `extract_ngrams` (`src/baselines.py`) directly so every
+    view matches production code verbatim.
+    """
+    from src.baselines import elements_to_tokens, extract_ngrams
+    from src.data.render import quantize_time_col, render_from_config
+
+    rcfg = config["rendering"]
+    width = int(rcfg.get("width", 320))
+    time_scale = float(rcfg.get("time_scale", 10.0))
+    window_q = width / time_scale  # 32.0 quarters
+    ngram_n = int(config.get("baselines", {}).get("ngram_n", 3))
+
+    raw_rows = [
+        {
+            "idx": i,
+            "onset": round(float(el["onset"]), 4),
+            "duration": round(float(el["duration"]), 4),
+            "end": round(float(el["onset"]) + float(el["duration"]), 4),
+            "pitch": int(el["pitch"]),
+            "pitch_name": "REST" if int(el["pitch"]) < 0 else _midi_note_to_name(int(el["pitch"])),
+        }
+        for i, el in enumerate(elements)
+    ]
+    raw_df = pd.DataFrame(raw_rows)
+
+    image = render_from_config(elements, config)
+    lit_pixels = int((image > 0).sum())
+
+    # Current M10 baseline tokens: (pitch, round(duration, 2))
+    tokens_001 = elements_to_tokens(elements)
+
+    # C1 parity tokens quantized onto the exact 0.1-beat M5 piano-roll grid
+    tokens_01: list[tuple[int, float]] = []
+    grid_widths: list[int] = []
+    for el in elements:
+        c0 = quantize_time_col(float(el["onset"]), time_scale=time_scale, width=width)
+        c1 = quantize_time_col(float(el["onset"]) + float(el["duration"]), time_scale=time_scale, width=width)
+        dur_01 = round(max(0, c1 - c0) / time_scale, 1)
+        tokens_01.append((int(el["pitch"]), dur_01))
+        grid_widths.append(max(0, c1 - c0))
+
+    c1_changed_idx = [
+        i for i in range(len(tokens_001)) if tokens_001[i] != tokens_01[i]
+    ]
+
+    # Pitch-only ablation tokens & transposition-invariant interval sequence
+    tokens_pitch_only = [int(el["pitch"]) for el in elements]
+    pitched_only = [p for p in tokens_pitch_only if p >= 0]
+    intervals = [pitched_only[i + 1] - pitched_only[i] for i in range(len(pitched_only) - 1)]
+
+    ngrams_001 = extract_ngrams(tokens_001, n=ngram_n)
+    ngrams_01 = extract_ngrams(tokens_01, n=ngram_n)
+
+    overflow_32q = sum(
+        1 for el in elements if float(el["onset"]) + float(el["duration"]) > window_q + 1e-4
+    )
+
+    return {
+        "raw_df": raw_df,
+        "image": image,
+        "lit_pixels": lit_pixels,
+        "window_q": window_q,
+        "width": width,
+        "time_scale": time_scale,
+        "ngram_n": ngram_n,
+        "tokens_001": tokens_001,
+        "tokens_01": tokens_01,
+        "grid_widths_px": grid_widths,
+        "c1_changed_idx": c1_changed_idx,
+        "c1_changed_count": len(c1_changed_idx),
+        "c1_changed_pct": round(100.0 * len(c1_changed_idx) / max(len(tokens_001), 1), 1),
+        "tokens_pitch_only": tokens_pitch_only,
+        "intervals": intervals,
+        "ngrams_001": ngrams_001,
+        "ngrams_01": ngrams_01,
+        "unique_ngrams_001": len(ngrams_001),
+        "unique_ngrams_01": len(ngrams_01),
+        "overflow_32q": overflow_32q,
+    }
+
+
+def _wrap_tokens(tokens: list[str], per_line: int = 8, max_items: int = 24) -> str:
+    """Format a compact multi-line token preview string for matplotlib text panels."""
+    shown = tokens[:max_items]
+    lines = [
+        "  ".join(shown[i : i + per_line])
+        for i in range(0, len(shown), per_line)
+    ]
+    if len(tokens) > max_items:
+        lines.append(f"… (+{len(tokens) - max_items} more)")
+    return "\n".join(lines) if lines else "(empty)"
+
+
+def plot_window_feature_views(
+    views: dict[str, Any],
+    title: str | None = None,
+    save_path: str | Path | None = None,
+    figsize: tuple[float, float] = (13.5, 9.6),
+) -> Any:
+    """Plot all 7 aligned representations of a single 8-bar window in one figure."""
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import LineCollection
+    from matplotlib.patches import Rectangle
+
+    raw_df: pd.DataFrame = views["raw_df"]
+    img: np.ndarray = views["image"]
+    win_q = float(views["window_q"])
+    changed_set = set(views["c1_changed_idx"])
+
+    pitched = raw_df[raw_df["pitch"] >= 0]
+    p_lo = max(0, int(pitched["pitch"].min()) - 4) if not pitched.empty else 48
+    p_hi = min(127, int(pitched["pitch"].max()) + 4) if not pitched.empty else 72
+
+    fig = plt.figure(figsize=figsize)
+    gs = fig.add_gridspec(5, 1, height_ratios=[1.5, 1.55, 1.05, 1.15, 1.35], hspace=0.48)
+
+    # Row 1: Original reference notes (with rests shaded)
+    ax0 = fig.add_subplot(gs[0])
+    segs = []
+    for _, r in raw_df.iterrows():
+        if int(r["pitch"]) < 0:
+            ax0.add_patch(Rectangle((float(r["onset"]), 0), float(r["duration"]), 128, color="#94a3b8", alpha=0.16, lw=0))
+        else:
+            segs.append([(float(r["onset"]), int(r["pitch"])), (float(r["end"]), int(r["pitch"]))])
+    if segs:
+        ax0.add_collection(LineCollection(segs, colors=["#2563eb"], linewidths=4.2, alpha=0.92, zorder=3))
+    for b in range(9):
+        ax0.axvline(b * 4.0, color="#64748b", linestyle=":", lw=0.8, alpha=0.6)
+    ax0.set_xlim(0, win_q)
+    ax0.set_ylim(p_lo, p_hi)
+    ax0.set_ylabel("MIDI pitch")
+    ax0.set_title(
+        f"1. Original Reference Notes ({len(raw_df)} elements, {len(pitched)} notes, {len(raw_df)-len(pitched)} rests; overflow>32q={views['overflow_32q']})",
+        loc="left",
+        fontsize=10.5,
+        fontweight="bold",
+    )
+
+    # Row 2: Exact 128x320 CNN piano-roll image (zoomed pitch band shown + full note count)
+    ax1 = fig.add_subplot(gs[1], sharex=ax0)
+    # Show full pitch axis inverted correctly (row = 127 - pitch -> pitch 0 at bottom)
+    img_pitch_up = img[::-1, :]
+    ax1.imshow(
+        img_pitch_up,
+        origin="lower",
+        aspect="auto",
+        cmap="gray_r",
+        interpolation="nearest",
+        extent=[0.0, win_q, 0, 128],
+    )
+    ax1.set_ylim(p_lo, p_hi)
+    for b in range(9):
+        ax1.axvline(b * 4.0, color="#ef4444", linestyle=":", lw=0.7, alpha=0.45)
+    ax1.set_ylabel("MIDI pitch")
+    ax1.set_title(
+        f"2. MPD-S CNN Input Image — 128×320 binary (0.1-beat cols, {views['lit_pixels']} lit pixels; zoomed y={p_lo}..{p_hi})",
+        loc="left",
+        fontsize=10.5,
+        fontweight="bold",
+    )
+
+    # Row 3: C1 Timing Difference (0.01q stored vs 0.1q image grid) along beat axis
+    ax2 = fig.add_subplot(gs[2], sharex=ax0)
+    xs = [float(r["onset"]) for _, r in raw_df.iterrows()]
+    diffs = [
+        float(views["tokens_01"][i][1]) - float(views["tokens_001"][i][1])
+        for i in range(len(raw_df))
+    ]
+    bar_cols = ["#f59e0b" if i in changed_set else "#10b981" for i in range(len(raw_df))]
+    ax2.axhline(0.0, color="#475569", lw=0.9)
+    ax2.vlines(xs, [0.0] * len(xs), diffs, colors=bar_cols, linewidth=2.4, alpha=0.9)
+    ax2.scatter(xs, diffs, c=bar_cols, s=20, zorder=4)
+    ax2.set_ylabel("Δ dur (q)")
+    ax2.set_xlabel("Position in window (quarter notes; 8 bars = 32q, 1 pixel = 0.1q)")
+    ax2.set_title(
+        f"3. C1 Duration Shift: (0.1q grid − 0.01q baseline) — {views['c1_changed_count']}/{len(raw_df)} tokens change ({views['c1_changed_pct']:.1f}%)",
+        loc="left",
+        fontsize=10.5,
+        fontweight="bold",
+    )
+    ax2.set_xticks([b * 4.0 for b in range(9)])
+    ax2.set_xticklabels([f"Bar {b}\n({b*4}q)" for b in range(9)], fontsize=8.5)
+    ax2.grid(True, axis="y", linestyle=":", alpha=0.35)
+
+    # Row 4: Symbolic Tokens (0.01q vs 0.1q vs pitch-only vs intervals)
+    ax3 = fig.add_subplot(gs[3])
+    ax3.axis("off")
+    tok001_str = [f"({'R' if p < 0 else p},{d:.2f})" for p, d in views["tokens_001"]]
+    tok01_str = [
+        f"*({'R' if p < 0 else p},{d:.1f})*" if i in changed_set else f"({'R' if p < 0 else p},{d:.1f})"
+        for i, (p, d) in enumerate(views["tokens_01"])
+    ]
+    pitch_str = ["R" if p < 0 else str(p) for p in views["tokens_pitch_only"]]
+    int_str = [f"{d:+d}" for d in views["intervals"]]
+
+    block_txt = (
+        f"4a. Current M10 Tokens (0.01q precision) [{len(tok001_str)}]:\n"
+        f"    {_wrap_tokens(tok001_str, per_line=9, max_items=18)}\n\n"
+        f"4b. C1 Grid Tokens (0.1q precision; *...* = changed) [{len(tok01_str)}]:\n"
+        f"    {_wrap_tokens(tok01_str, per_line=9, max_items=18)}\n\n"
+        f"4c. Pitch-Only Tokens:  {' '.join(pitch_str[:24])}{' …' if len(pitch_str) > 24 else ''}\n"
+        f"4d. Interval Sequence:  {' '.join(int_str[:24])}{' …' if len(int_str) > 24 else ''}"
+    )
+    ax3.text(
+        0.0, 0.96, block_txt,
+        va="top", ha="left", family="monospace", fontsize=8.4,
+        bbox=dict(boxstyle="round,pad=0.55", facecolor="#f8fafc", edgecolor="#cbd5e1"),
+        transform=ax3.transAxes,
+    )
+
+    # Row 5: Top 3-grams with counts (0.01q vs 0.1q)
+    ax4 = fig.add_subplot(gs[4])
+    ax4.axis("off")
+    top_001 = views["ngrams_001"].most_common(6)
+    top_01 = views["ngrams_01"].most_common(6)
+    def _fmt_gram(g: tuple[tuple[int, float], ...], cnt: int, dp: int) -> str:
+        inner = ",".join(f"({'R' if p < 0 else p},{d:.{dp}f})" for p, d in g)
+        return f"  [{cnt}×] ({inner})"
+
+    g_txt = (
+        f"5. Top 3-Grams (unique 0.01q = {views['unique_ngrams_001']} | unique 0.1q = {views['unique_ngrams_01']})\n"
+        f"   — Note: changing 1 single token alters up to 3 overlapping 3-grams —\n"
+        f"   Current (0.01q):\n" + ("\n".join(_fmt_gram(g, c, 2) for g, c in top_001) or "  (none)") + "\n"
+        f"   C1 Grid (0.1q):\n" + ("\n".join(_fmt_gram(g, c, 1) for g, c in top_01) or "  (none)")
+    )
+    ax4.text(
+        0.0, 0.97, g_txt,
+        va="top", ha="left", family="monospace", fontsize=8.1,
+        bbox=dict(boxstyle="round,pad=0.55", facecolor="#f1f5f9", edgecolor="#cbd5e1"),
+        transform=ax4.transAxes,
+    )
+
+    fig.suptitle(title or "Phase 0 Step 4 — Aligned Feature Views", fontsize=13.0, y=0.995)
+    if save_path is not None:
+        out_p = Path(save_path)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out_p, dpi=130, bbox_inches="tight")
+    return fig
+
+
+def summarize_step4_features(
+    payload: dict[str, Any],
+    win_df: pd.DataFrame,
+    config: dict[str, Any],
+) -> pd.DataFrame:
+    """Summarize Step 4 representation differences across all 36 sampled windows."""
+    win_lookup = {int(r["window_id"]): list(r["elements"]) for _, r in win_df.iterrows()}
+    rows: list[dict[str, Any]] = []
+    for song in payload["songs"]:
+        sid = str(song["song_id"])
+        for wid in song["window_ids"]:
+            if int(wid) not in win_lookup:
+                continue
+            elems = win_lookup[int(wid)]
+            v = build_window_feature_views(elems, config)
+            n_el = len(elems)
+            n_notes = sum(1 for e in elems if int(e["pitch"]) >= 0)
+            rows.append(
+                {
+                    "category": song["category"],
+                    "song_id": sid[:10] + "…",
+                    "window_id": int(wid),
+                    "elements": n_el,
+                    "notes": n_notes,
+                    "rest_%": round(100.0 * (n_el - n_notes) / max(n_el, 1), 1),
+                    "lit_px": v["lit_pixels"],
+                    "c1_chg": v["c1_changed_count"],
+                    "c1_chg_%": v["c1_changed_pct"],
+                    "overflow_32q": v["overflow_32q"],
+                    "u3g_001": v["unique_ngrams_001"],
+                    "u3g_01": v["unique_ngrams_01"],
+                }
+            )
+    return pd.DataFrame(rows)
 
 
 def main() -> None:

@@ -12,6 +12,7 @@ import pytest
 
 from src.model import load_config
 from src.phase0 import (
+    build_window_feature_views,
     compute_roundtrip_report,
     inspect_raw_midi_tracks,
     replay_song_segmentation,
@@ -262,3 +263,25 @@ def test_replay_song_segmentation_filters_and_duplicates(config: dict) -> None:
     # Windows at start_pos = 0 (kept), 4 (dup of 0), 8 (kept: 50% rests), 12 (dropped: 100% rests)
     assert flog["status"].tolist() == ["kept", "dropped_duplicate", "kept", "dropped_rest"]
     assert int(flog.loc[1, "dup_of_pos"]) == 0
+
+
+def test_build_window_feature_views_c1_diff(config: dict) -> None:
+    """Verify Step 4 computes CNN image, 0.01q vs 0.1q C1 diffs, intervals, and 3-grams."""
+    # Note 0: exact 1.0q (unchanged); Note 1: 0.3333q (0.33 in 0.01q vs 0.3 in 0.1q -> changed!)
+    # Rest: 0.0014q (0.00 in 0.01q vs 0.0 in 0.1q); Note 2: 0.5q
+    elems = [
+        {"onset": 0.0, "duration": 1.0, "pitch": 60},
+        {"onset": 1.0, "duration": 0.3333, "pitch": 64},
+        {"onset": 1.3333, "duration": 0.0014, "pitch": -1},
+        {"onset": 1.3347, "duration": 0.5, "pitch": 67},
+    ]
+    v = build_window_feature_views(elems, config)
+    assert v["image"].shape == (128, 320)
+    assert v["lit_pixels"] > 0
+    assert v["tokens_001"][1] == (64, 0.33)
+    assert v["tokens_01"][1] == (64, 0.3)
+    assert 1 in v["c1_changed_idx"]
+    assert v["tokens_pitch_only"] == [60, 64, -1, 67]
+    assert v["intervals"] == [4, 3]
+    assert v["unique_ngrams_001"] == 2
+    assert v["unique_ngrams_01"] == 2
