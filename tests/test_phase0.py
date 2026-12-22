@@ -14,6 +14,7 @@ from src.model import load_config
 from src.phase0 import (
     compute_roundtrip_report,
     inspect_raw_midi_tracks,
+    replay_song_segmentation,
     select_phase0_sample,
 )
 
@@ -233,3 +234,31 @@ def test_roundtrip_extraction_report_and_rebuild(tmp_path: Path) -> None:
     assert rep_drop["matched"] == 3
     assert rep_drop["missing"] == 1
     assert rep_drop["extra"] == 0
+
+
+def test_replay_song_segmentation_filters_and_duplicates(config: dict) -> None:
+    """Verify Step 3 segmentation replay detects kept, rest-dropped, and duplicate 8-bar windows."""
+    rows = []
+    # 16 bars in 3/4 (nominal 3.0q, scale 4/3):
+    # - bars 0..3: identical motif A
+    # - bars 4..7: identical motif A (so window 0 = bars 0..7)
+    # - bars 8..11: identical motif A (window 1 = bars 4..11 -> duplicate of window 0!)
+    # - bars 12..15: all rests (window 2 = bars 8..15 still <=80% rests; test 20 bars)
+    for b in range(12):
+        rows.append({"song_id": "dup_song", "bar_idx": b, "ts_num": 3, "ts_den": 4, "onset_q": 0.0, "R": 1.5, "pitch": 60})
+        rows.append({"song_id": "dup_song", "bar_idx": b, "ts_num": 3, "ts_den": 4, "onset_q": 1.5, "R": 1.5, "pitch": 64})
+    for b in range(12, 20):
+        rows.append({"song_id": "dup_song", "bar_idx": b, "ts_num": 3, "ts_den": 4, "onset_q": 0.0, "R": 3.0, "pitch": -1})
+
+    df = pd.DataFrame(rows)
+    res = replay_song_segmentation(df, config)
+    flog = res["filter_log_df"]
+    badf = res["bar_audit_df"]
+
+    assert res["pickup_dropped"] is False
+    assert res["n_scaled_bars"] == 20
+    assert res["tail_unused_bars"] == 0
+    assert (badf["scale_factor"] == pytest.approx(4.0 / 3.0, abs=1e-3)).all()
+    # Windows at start_pos = 0 (kept), 4 (dup of 0), 8 (kept: 50% rests), 12 (dropped: 100% rests)
+    assert flog["status"].tolist() == ["kept", "dropped_duplicate", "kept", "dropped_rest"]
+    assert int(flog.loc[1, "dup_of_pos"]) == 0

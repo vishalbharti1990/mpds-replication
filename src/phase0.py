@@ -2,8 +2,10 @@
 
 Implements Step 0 (stratified 12-song / 36-window sample selection), Step 1
 (raw MIDI inspection, all-tracks piano roll, time-signature/tempo map, and
-FluidSynth audio preview), and Step 2 (music21 extraction table, raw-vs-extracted
-overlay, round-trip MIDI rebuild, and back-to-back piano audio check).
+FluidSynth audio preview), Step 2 (music21 extraction table, raw-vs-extracted
+overlay, round-trip MIDI rebuild, and back-to-back piano audio check), and
+Step 3 (time-signature scaling before/after, 8-bar window map, rest/duplicate
+filter log, 4-bar overlap view, and kept-vs-duplicate audio check).
 Subsequent Phase 0 inspection helpers will be added as each step is reviewed.
 
 Design intent:
@@ -1562,6 +1564,412 @@ def summarize_step2_reports(
             }
         )
     return pd.DataFrame(rows)
+
+
+# ======================================================================
+# Step 3: Time-signature scaling, 8-bar windowing, and filter audit
+# ======================================================================
+
+
+def replay_song_segmentation(
+    song_ext_df: pd.DataFrame,
+    config: dict[str, Any],
+) -> dict[str, Any]:
+    """Replay M3 (`src/data/segment.py`) on one song and capture per-window filter decisions.
+
+    Imports `expected_bar_quarters`, `scale_song_bars`, and `_window_signature` directly
+    from `src.data.segment` so every rule (D3–D6) matches production identically.
+    """
+    from src.data.segment import (
+        _window_signature,
+        expected_bar_quarters,
+        scale_song_bars,
+    )
+
+    seg_cfg = config["segmentation"]
+    target_bar_q = float(seg_cfg.get("target_bar_quarters", 4.0))
+    drop_pickup = bool(seg_cfg.get("drop_incomplete_pickup", True))
+    window_bars = int(seg_cfg.get("window_bars", 8))
+    stride_bars = int(seg_cfg.get("stride_bars", 4))
+    max_rest_ratio = float(seg_cfg.get("max_rest_ratio", 0.80))
+    dedup_within_song = bool(seg_cfg.get("deduplicate_within_song", True))
+
+    # Build per-bar audit table (exposes meter scaling factors and barline overflows)
+    bar_rows: list[dict[str, Any]] = []
+    if not song_ext_df.empty:
+        sorted_df = song_ext_df.sort_values(["bar_idx", "onset_q"])
+        for bidx, bdf in sorted_df.groupby("bar_idx", sort=True):
+            ts_num = int(bdf["ts_num"].iloc[0])
+            ts_den = int(bdf["ts_den"].iloc[0])
+            nom_q = expected_bar_quarters(ts_num, ts_den)
+            scale = target_bar_q / nom_q if nom_q > 0 else 1.0
+            max_end = float((bdf["onset_q"] + bdf["R"]).max())
+            max_r = float(bdf["R"].max())
+            bar_rows.append(
+                {
+                    "bar_idx": int(bidx),
+                    "bar_num": int(bidx) + 1,
+                    "ts": f"{ts_num}/{ts_den}",
+                    "ts_num": ts_num,
+                    "ts_den": ts_den,
+                    "nom_q": round(nom_q, 4),
+                    "scale_factor": round(scale, 4),
+                    "max_end_q": round(max_end, 4),
+                    "overflows_bar": bool(max_end > nom_q + 1e-2),
+                    "n_elements": len(bdf),
+                    "n_notes": int((bdf["pitch"].astype(int) >= 0).sum()),
+                    "max_R": round(max_r, 4),
+                    "max_scaled_R": round(max_r * scale, 4),
+                }
+            )
+    bar_audit_df = pd.DataFrame(bar_rows)
+
+    scaled_bars, pickup_dropped = scale_song_bars(
+        song_ext_df,
+        target_bar_quarters=target_bar_q,
+        drop_incomplete_pickup=drop_pickup,
+    )
+    dropped_pickup_bar_idx = int(bar_rows[0]["bar_idx"]) if (pickup_dropped and bar_rows) else None
+
+    n_bars = len(scaled_bars)
+    seen_sigs: dict[tuple[tuple[float, float, int], ...], int] = {}
+    win_records: list[dict[str, Any]] = []
+    win_elements_by_pos: dict[int, list[dict[str, Any]]] = {}
+
+    if n_bars >= window_bars:
+        last_start = 0
+        for pos_idx, start_pos in enumerate(range(0, n_bars - window_bars + 1, stride_bars)):
+            last_start = start_pos
+            slice_bars = scaled_bars[start_pos : start_pos + window_bars]
+            start_bar_orig = int(slice_bars[0][0])
+            end_bar_orig = int(slice_bars[-1][0])
+
+            elems: list[dict[str, Any]] = []
+            for local_b, (_, bar_elems) in enumerate(slice_bars):
+                offset_q = local_b * target_bar_q
+                for el in bar_elems:
+                    elems.append(
+                        {
+                            "onset": round(offset_q + float(el["bar_onset"]), 6),
+                            "duration": round(float(el["duration"]), 6),
+                            "pitch": int(el["pitch"]),
+                        }
+                    )
+            win_elements_by_pos[pos_idx] = elems
+
+            n_elems = len(elems)
+            n_notes = sum(1 for e in elems if int(e["pitch"]) >= 0)
+            n_rests = n_elems - n_notes
+            rest_ratio = (n_rests / float(n_elems)) if n_elems else 1.0
+            max_dur = max((float(e["duration"]) for e in elems), default=0.0)
+            min_dur = min((float(e["duration"]) for e in elems if float(e["duration"]) > 0), default=0.0)
+
+            dup_of_pos: int | None = None
+            if not elems or rest_ratio > max_rest_ratio:
+                status = "dropped_rest"
+            elif dedup_within_song:
+                sig = _window_signature(elems)
+                if sig in seen_sigs:
+                    status = "dropped_duplicate"
+                    dup_of_pos = seen_sigs[sig]
+                else:
+                    seen_sigs[sig] = pos_idx
+                    status = "kept"
+            else:
+                status = "kept"
+
+            win_records.append(
+                {
+                    "pos_idx": pos_idx,
+                    "start_pos": start_pos,
+                    "end_pos": start_pos + window_bars,
+                    "start_bar_orig": start_bar_orig,
+                    "end_bar_orig": end_bar_orig,
+                    "n_elements": n_elems,
+                    "n_notes": n_notes,
+                    "rest_ratio": round(rest_ratio, 4),
+                    "min_dur": round(min_dur, 4),
+                    "max_dur": round(max_dur, 4),
+                    "status": status,
+                    "dup_of_pos": dup_of_pos,
+                }
+            )
+        tail_unused = n_bars - (last_start + window_bars)
+    else:
+        tail_unused = n_bars
+
+    filter_log_df = pd.DataFrame(win_records)
+    return {
+        "song_id": str(song_ext_df["song_id"].iloc[0]) if not song_ext_df.empty else "",
+        "target_bar_q": target_bar_q,
+        "window_bars": window_bars,
+        "stride_bars": stride_bars,
+        "max_rest_ratio": max_rest_ratio,
+        "pickup_dropped": bool(pickup_dropped),
+        "dropped_pickup_bar_idx": dropped_pickup_bar_idx,
+        "n_scaled_bars": n_bars,
+        "tail_unused_bars": int(tail_unused),
+        "scaled_bars": scaled_bars,
+        "bar_audit_df": bar_audit_df,
+        "filter_log_df": filter_log_df,
+        "win_elements_by_pos": win_elements_by_pos,
+    }
+
+
+def plot_meter_scaling_before_after(
+    song_ext_df: pd.DataFrame,
+    start_pos: int = 0,
+    num_bars: int = 4,
+    target_bar_q: float = 4.0,
+    title: str | None = None,
+    save_path: str | Path | None = None,
+    figsize: tuple[float, float] = (12.5, 5.2),
+) -> Any:
+    """Stacked before/after piano roll showing how `num_bars` rescale to `target_bar_q`."""
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import LineCollection
+    from matplotlib.patches import Rectangle
+
+    from src.data.segment import expected_bar_quarters
+
+    grouped = list(song_ext_df.sort_values(["bar_idx", "onset_q"]).groupby("bar_idx", sort=True))
+    chosen = grouped[start_pos : start_pos + num_bars]
+    if not chosen:
+        raise ValueError("No bars available in the requested range.")
+
+    fig, (ax_raw, ax_sc) = plt.subplots(2, 1, figsize=figsize, sharex=True)
+    raw_segs, sc_segs = [], []
+    raw_bounds, sc_bounds = [0.0], [0.0]
+    raw_labels, sc_labels = [], []
+    pitches: list[int] = []
+
+    raw_acc, sc_acc = 0.0, 0.0
+    for bidx, bdf in chosen:
+        ts_num = int(bdf["ts_num"].iloc[0])
+        ts_den = int(bdf["ts_den"].iloc[0])
+        nom_q = expected_bar_quarters(ts_num, ts_den)
+        scale = target_bar_q / nom_q if nom_q > 0 else 1.0
+        raw_labels.append((raw_acc + nom_q * 0.5, f"Bar {int(bidx)+1}\n({ts_num}/{ts_den}={nom_q:g}q)"))
+        sc_labels.append((sc_acc + target_bar_q * 0.5, f"Bar {int(bidx)+1}\n(×{scale:.2f}→{target_bar_q:g}q)"))
+
+        for _, row in bdf.iterrows():
+            on_r = raw_acc + float(row["onset_q"])
+            dur_r = float(row["R"])
+            on_s = sc_acc + float(row["onset_q"]) * scale
+            dur_s = float(row["R"]) * scale
+            p = int(row["pitch"])
+            if p < 0:
+                ax_raw.add_patch(Rectangle((on_r, 0), dur_r, 128, color="#94a3b8", alpha=0.14, lw=0))
+                ax_sc.add_patch(Rectangle((on_s, 0), dur_s, 128, color="#94a3b8", alpha=0.14, lw=0))
+            else:
+                raw_segs.append([(on_r, p), (on_r + dur_r, p)])
+                sc_segs.append([(on_s, p), (on_s + dur_s, p)])
+                pitches.append(p)
+        raw_acc += nom_q
+        sc_acc += target_bar_q
+        raw_bounds.append(raw_acc)
+        sc_bounds.append(sc_acc)
+
+    max_x = max(raw_acc, sc_acc) * 1.02
+    if raw_segs:
+        ax_raw.add_collection(LineCollection(raw_segs, colors=["#2563eb"], linewidths=4.5, alpha=0.9, zorder=3))
+    if sc_segs:
+        ax_sc.add_collection(LineCollection(sc_segs, colors=["#059669"], linewidths=4.5, alpha=0.9, zorder=3))
+
+    p_lo = max(0, min(pitches) - 3) if pitches else 48
+    p_hi = min(127, max(pitches) + 3) if pitches else 72
+    for ax, bounds, labels, heading in (
+        (ax_raw, raw_bounds, raw_labels, f"BEFORE scaling (total {raw_acc:g} quarter notes)"),
+        (ax_sc, sc_bounds, sc_labels, f"AFTER scaling to 4/4 (total {sc_acc:g} quarter notes)"),
+    ):
+        for bx in bounds:
+            ax.axvline(bx, color="#475569", linestyle="--", lw=1.0, alpha=0.75, zorder=2)
+        for lx, ltxt in labels:
+            ax.text(lx, p_hi - 0.3, ltxt, ha="center", va="top", fontsize=8.2, color="#334155")
+        ax.set_ylim(p_lo, p_hi + 1.8)
+        ax.set_xlim(0.0, max_x)
+        ax.set_ylabel("MIDI pitch")
+        ax.set_title(heading, fontsize=10.5, loc="left")
+        ax.grid(True, axis="y", linestyle=":", alpha=0.35)
+
+    ax_sc.set_xlabel("Position (quarter notes; shared axis shows stretch)")
+    fig.suptitle(title or "Time-Signature Scaling: Before vs. After", fontsize=12.5, y=1.01)
+    fig.tight_layout()
+    if save_path is not None:
+        out_p = Path(save_path)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out_p, dpi=130, bbox_inches="tight")
+    return fig
+
+
+def plot_window_map(
+    replay_result: dict[str, Any],
+    title: str | None = None,
+    save_path: str | Path | None = None,
+    figsize: tuple[float, float] = (13.0, 5.2),
+) -> Any:
+    """Visualize every candidate 8-bar sliding window (stride 4) across a song's timeline."""
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+
+    flog: pd.DataFrame = replay_result["filter_log_df"]
+    n_bars = int(replay_result["n_scaled_bars"])
+    tail_unused = int(replay_result["tail_unused_bars"])
+    colors = {
+        "kept": "#10b981",
+        "dropped_rest": "#f59e0b",
+        "dropped_duplicate": "#a855f7",
+    }
+    labels_map = {
+        "kept": "Kept",
+        "dropped_rest": "Dropped (rest > 80%)",
+        "dropped_duplicate": "Dropped (duplicate)",
+    }
+
+    fig, ax = plt.subplots(figsize=figsize)
+    if tail_unused > 0:
+        ax.axvspan(n_bars - tail_unused, n_bars, color="#94a3b8", alpha=0.18, zorder=0)
+
+    n_wins = len(flog)
+    # Alternate y-lane (2 lanes) so overlapping stride-4 windows are crystal clear!
+    for _, row in flog.iterrows():
+        s, e = int(row["start_pos"]), int(row["end_pos"])
+        lane = int(row["pos_idx"]) % 2
+        y = int(row["pos_idx"]) if n_wins <= 24 else (lane * 1.15 + 0.5)
+        st = str(row["status"])
+        h = 0.72 if n_wins <= 24 else 0.78
+        ax.barh(y, e - s, left=s, height=h, color=colors[st], edgecolor="#0f172a", linewidth=0.6, alpha=0.86, zorder=3)
+        if n_wins <= 30:
+            tag = f"#{int(row['pos_idx'])}"
+            if st == "dropped_duplicate" and pd.notna(row["dup_of_pos"]):
+                tag += f" (dup #{int(row['dup_of_pos'])})"
+            elif st == "dropped_rest":
+                tag += f" ({int(round(100*row['rest_ratio']))}%R)"
+            ax.text(s + (e - s) / 2.0, y, tag, ha="center", va="center", fontsize=7.5, color="#0f172a", fontweight="bold")
+
+    ax.set_xlim(0, max(n_bars, 1))
+    ax.set_xlabel("Scaled bar position (after optional pickup drop; empty bars skipped)")
+    if n_wins <= 24:
+        ax.set_ylabel("Window index")
+        ax.set_ylim(-0.8, max(n_wins - 0.2, 1.0))
+    else:
+        ax.set_yticks([0.5, 1.65])
+        ax.set_yticklabels(["Even windows", "Odd windows"])
+        ax.set_ylim(-0.2, 2.4)
+    ax.grid(True, axis="x", linestyle="--", alpha=0.3, zorder=0)
+
+    counts = flog["status"].value_counts().to_dict() if not flog.empty else {}
+    legend_handles = [
+        Patch(facecolor=colors[k], edgecolor="#0f172a", label=f"{labels_map[k]} ({counts.get(k, 0)})")
+        for k in ("kept", "dropped_rest", "dropped_duplicate")
+    ]
+    if tail_unused > 0:
+        legend_handles.append(
+            Patch(facecolor="#94a3b8", alpha=0.35, label=f"Unused tail ({tail_unused} bars)")
+        )
+    ax.legend(handles=legend_handles, loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8.5, frameon=True)
+    ax.set_title(
+        title
+        or (
+            f"Window Map — {n_bars} scaled bars, {n_wins} candidates "
+            f"(pickup_dropped={replay_result['pickup_dropped']})"
+        )
+    )
+    fig.tight_layout()
+    if save_path is not None:
+        out_p = Path(save_path)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out_p, dpi=130, bbox_inches="tight")
+    return fig
+
+
+def plot_window_overlap(
+    elems_a: list[dict[str, Any]],
+    elems_b: list[dict[str, Any]],
+    label_a: str = "Window k",
+    label_b: str = "Window k+1",
+    window_bars: int = 8,
+    stride_bars: int = 4,
+    target_bar_q: float = 4.0,
+    save_path: str | Path | None = None,
+    figsize: tuple[float, float] = (12.5, 4.8),
+) -> Any:
+    """Plot two neighbouring 8-bar windows on a shared bar timeline, shading the 4-bar overlap."""
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import LineCollection
+
+    win_q = window_bars * target_bar_q
+    stride_q = stride_bars * target_bar_q
+    total_q = win_q + stride_q
+
+    fig, (ax_a, ax_b) = plt.subplots(2, 1, figsize=figsize, sharex=True)
+    pitches: list[int] = []
+    segs_a, segs_b = [], []
+    for el in elems_a:
+        p = int(el["pitch"])
+        if p >= 0:
+            segs_a.append([(float(el["onset"]), p), (float(el["onset"]) + float(el["duration"]), p)])
+            pitches.append(p)
+    for el in elems_b:
+        p = int(el["pitch"])
+        if p >= 0:
+            on = stride_q + float(el["onset"])
+            segs_b.append([(on, p), (on + float(el["duration"]), p)])
+            pitches.append(p)
+
+    p_lo = max(0, min(pitches) - 3) if pitches else 48
+    p_hi = min(127, max(pitches) + 3) if pitches else 72
+
+    for ax, segs, col, lbl, span in (
+        (ax_a, segs_a, "#2563eb", label_a, (0.0, win_q)),
+        (ax_b, segs_b, "#059669", label_b, (stride_q, total_q)),
+    ):
+        ax.axvspan(stride_q, win_q, color="#0ea5e9", alpha=0.16, zorder=0, label="Shared 4-bar overlap")
+        ax.axvspan(span[0], span[1], facecolor="none", edgecolor=col, lw=1.2, linestyle="--", alpha=0.5, zorder=1)
+        if segs:
+            ax.add_collection(LineCollection(segs, colors=[col], linewidths=4.0, alpha=0.92, zorder=3))
+        for b in range(window_bars + stride_bars + 1):
+            ax.axvline(b * target_bar_q, color="#64748b", linestyle=":", lw=0.8, alpha=0.5)
+        ax.set_ylim(p_lo, p_hi)
+        ax.set_ylabel("MIDI pitch")
+        ax.set_title(lbl, fontsize=10.5, loc="left")
+
+    ax_b.set_xlim(0, total_q)
+    ax_b.set_xticks([b * target_bar_q for b in range(window_bars + stride_bars + 1)])
+    ax_b.set_xticklabels([f"Bar {b}" for b in range(window_bars + stride_bars + 1)])
+    ax_b.set_xlabel("Shared timeline (shaded blue = identical 4-bar overlap that causes item-level split leakage)")
+    fig.suptitle("Neighbouring Window Overlap View (8-bar window, 4-bar stride)", fontsize=12.5, y=1.01)
+    fig.tight_layout()
+    if save_path is not None:
+        out_p = Path(save_path)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out_p, dpi=130, bbox_inches="tight")
+    return fig
+
+
+def render_window_audio(
+    elements: list[dict[str, Any]],
+    bpm: float = 120.0,
+    sr: int = 16000,
+    sf2_path: str | Path | None = None,
+) -> tuple[np.ndarray, int]:
+    """Synthesize a single scaled 8-bar window to mono float32 audio on a neutral piano."""
+    sf2 = find_soundfont_path(sf2_path)
+    if sf2 is None:
+        raise FileNotFoundError(
+            "No SoundFont (.sf2) found. On Colab run: "
+            "`apt-get install -y fluidsynth fluid-soundfont-gm && pip install -q pyfluidsynth`."
+        )
+    sec_per_q = 60.0 / float(max(bpm, 1.0))
+    notes = [
+        (float(e["onset"]) * sec_per_q, (float(e["onset"]) + float(e["duration"])) * sec_per_q, int(e["pitch"]))
+        for e in elements
+        if int(e["pitch"]) >= 0 and float(e["duration"]) > 0
+    ]
+    if not notes:
+        return np.zeros(sr, dtype=np.float32), sr
+    end_sec = max(n[1] for n in notes)
+    return _synth_notes_piano(notes, 0.0, end_sec, sr, sf2), sr
 
 
 def main() -> None:
