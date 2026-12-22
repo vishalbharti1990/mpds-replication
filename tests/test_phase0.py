@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from src.model import load_config
-from src.phase0 import select_phase0_sample
+from src.phase0 import inspect_raw_midi_tracks, select_phase0_sample
 
 
 @pytest.fixture(scope="module")
@@ -113,3 +113,59 @@ def test_select_phase0_sample_stratified(tmp_path: Path, config: dict) -> None:
         "high_rest": 2,
         "extreme_duration": 2,
     }
+
+
+def test_inspect_raw_midi_tracks(tmp_path: Path) -> None:
+    """Verify Step 1 raw MIDI inspection extracts tracks, drum flags, TS/tempo bars, and timings."""
+    mido = pytest.importorskip("mido")
+
+    mid = mido.MidiFile(type=1, ticks_per_beat=480)
+    # Track 0: tempo (120 BPM) + 4/4 at tick 0, then 3/4 + 90 BPM at bar 2 (tick 1920)
+    t_meta = mido.MidiTrack()
+    t_meta.append(mido.MetaMessage("track_name", name="TempoMap", time=0))
+    t_meta.append(mido.MetaMessage("set_tempo", tempo=500000, time=0))
+    t_meta.append(mido.MetaMessage("time_signature", numerator=4, denominator=4, time=0))
+    t_meta.append(mido.MetaMessage("time_signature", numerator=3, denominator=4, time=1920))
+    t_meta.append(mido.MetaMessage("set_tempo", tempo=666667, time=0))
+    mid.tracks.append(t_meta)
+
+    # Track 1: Vocal melody on channel 0 (1-indexed ch 1), 2 quarter notes starting at tick 0
+    t_vox = mido.MidiTrack()
+    t_vox.append(mido.MetaMessage("track_name", name="Lead Vocal", time=0))
+    t_vox.append(mido.Message("program_change", channel=0, program=52, time=0))
+    t_vox.append(mido.Message("note_on", channel=0, note=60, velocity=90, time=0))
+    t_vox.append(mido.Message("note_off", channel=0, note=60, velocity=0, time=480))
+    t_vox.append(mido.Message("note_on", channel=0, note=67, velocity=95, time=0))
+    t_vox.append(mido.Message("note_off", channel=0, note=67, velocity=0, time=480))
+    mid.tracks.append(t_vox)
+
+    # Track 2: Drums on channel 9 (1-indexed ch 10)
+    t_drum = mido.MidiTrack()
+    t_drum.append(mido.MetaMessage("track_name", name="Drums", time=0))
+    t_drum.append(mido.Message("note_on", channel=9, note=36, velocity=100, time=0))
+    t_drum.append(mido.Message("note_off", channel=9, note=36, velocity=0, time=240))
+    mid.tracks.append(t_drum)
+
+    midi_path = tmp_path / "synthetic_step1.mid"
+    mid.save(str(midi_path))
+
+    info = inspect_raw_midi_tracks(midi_path, chosen_track_index=1, chosen_track_name="Lead Vocal")
+    tdf = info["tracks_df"]
+    mdf = info["meta_df"]
+
+    assert info["chosen_track_index"] == 1
+    assert info["ticks_per_beat"] == 480
+    assert len(tdf) == 3
+    assert bool(tdf.loc[tdf["track_index"] == 1, "is_chosen"].iloc[0]) is True
+    assert bool(tdf.loc[tdf["track_index"] == 2, "is_drum"].iloc[0]) is True
+    assert int(tdf.loc[tdf["track_index"] == 1, "note_count"].iloc[0]) == 2
+    assert int(tdf.loc[tdf["track_index"] == 1, "pitch_min"].iloc[0]) == 60
+    assert int(tdf.loc[tdf["track_index"] == 1, "pitch_max"].iloc[0]) == 67
+
+    # 2 quarter notes at 120 BPM => 1.0 sec total
+    assert info["duration_sec"] == pytest.approx(1.0, abs=0.01)
+
+    # TS & tempo changes at tick 1920 fall on bar 2 (bar_idx=1)
+    bar2_events = mdf[mdf["tick"] == 1920]
+    assert set(bar2_events["event_type"].tolist()) == {"time_signature", "tempo"}
+    assert (bar2_events["bar_num"] == 2).all()
