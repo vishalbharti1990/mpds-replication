@@ -59,7 +59,7 @@ All D1–D19 defaults are encoded in `config.yaml`.
   - **Normalized Edit Distance:** $1 - \text{Levenshtein}(A, B) / \max(|A|, |B|)$ computed on token sequences via `rapidfuzz.distance.Levenshtein.normalized_similarity`.
 
 ### Post-Spec Execution & Numerical Fixes (Nov 2026)
-- **CPU Runtime Setup Guard (`notebooks/driver.ipynb` Cell 1):** Guarded `nvidia-smi` with `shutil.which("nvidia-smi")` so CPU-only runtimes do not raise `FileNotFoundError` when `nvidia-smi` is absent.
+- **CPU Runtime Setup Guard (`notebooks/mpds_replication_and_phase1.ipynb` Cell 1):** Guarded `nvidia-smi` with `shutil.which("nvidia-smi")` so CPU-only runtimes do not raise `FileNotFoundError` when `nvidia-smi` is absent.
 - **Multiprocess MIDI Extraction & Progress Logging (`M1`, `M2`):** Added periodic throughput/ETA logging to `screen_lmd.py` (`M1`) and `ProcessPoolExecutor` (`spawn`, `os.cpu_count()` workers when `num_workers: auto`) + ETA logging to `extract.py` (`M2`).
 - **Vectorized / Multi-Core Baseline Matrices (`M10` `src/baselines.py`):** Replaced the `O(N^2)` Python `Counter`/`set` double loop in `compute_baseline_score_matrices` with an inverted postings index over `orig` n-grams plus multi-core RapidFuzz C++ `cdist(..., workers=-1)` over mapped non-surrogate characters, preserving identical mathematical results while cutting `5,112 x 5,112` runtime from ~30+ min to ~7.5s.
 - **Pre-Sigmoid `float32` Logits for Ranking (`M9` `src/eval_ranking.py`):** Removed `torch.sigmoid` from `bfloat16`/`float16` autocast in `compute_head_similarity_matrix` and scored ranking on pre-sigmoid `float32` logits (and computed `sigmoid` in `float32` outside autocast in `evaluate_pair_classification`). In `bfloat16`, `sigmoid(logits)` saturates to exact `1.0` above `logit ~ 6.24`, creating random tie-breaking losses; scoring on raw `float32` logits preserves exact monotonic ranking (`E1` full-pool accuracy: `69.82% -> 83.12%`).
@@ -71,6 +71,97 @@ All D1–D19 defaults are encoded in `config.yaml`.
 - **Shared Candidate Pools & Statistical Uncertainty (`V8.1–V8.4`):** Pool evaluations (`10 / 100 / 1,000 / 1,769 / all`) use one seeded, shared candidate-ID list across all methods, averaged over 20 repeated draws (`V8.2`), with 1,000-resample query-level bootstrap 95% CIs (`V8.1`, `V8.4`) and McNemar's paired test between CNN and edit distance (`V8.3`). Because CNN weights remain frozen in Phase 1, intervals capture test-query sampling variance only (not multi-seed retraining variance).
 - **Pre-Registered Interpretation Thresholds:** Fixed prior to running Phase 1 checks — on the `0.1`-beat grid (`V6.2`), `edit_distance >= 90%` confirms the baseline reversal is robust to timing precision; `83%–90%` is reported as protocol sensitivity; `< 83%` attributes the reversal to timing precision. Any `V3`/`V5` failure halts interpretation until fixed and rerun; `V4.4` cross-split near-duplicates inform whether `E1` is retrained in Phase 2.
 
+### Phase 1 Evaluation Precision Fix (`eval_ranking.py`, Dec 2026)
+- **What Was Wrong (3 Bugs Confirmed in Code):**
+  1. `compute_head_similarity_matrix` ran `forward_head` inside `bf16` autocast on A100, casting `fc3` outputs to `float32` only afterwards.
+  2. `extract_branch_features` ran `forward_branch` under autocast and cached embeddings in `bf16` (`[0.5, 1.0)` after `ReLU` → `Sigmoid`, only 128 distinct values).
+  3. `evaluate_pair_classification` ran `forward_head` under the same `bf16` autocast before casting to `float32` for `torch.sigmoid`.
+  4. Additionally, `resolve_device_profile` globally enabled TF32 (`matmul` and `cudnn`) on A100.
+- **What Changed:**
+  - Added `evaluation.eval_precision: "fp32"` (new default; `"amp"` preserves exact legacy behavior) in `config.yaml` and `src/eval_ranking.py`.
+  - In `"fp32"` mode, all three functions disable autocast, cache features as `float32`, pass `float32` inputs to `forward_head`, disable TF32 (`matmul` & `cudnn`) via a `finally:`-safe context manager restoring prior flags even on error, and record `eval_precision`, `tf32_during_eval`, `tie_rate`, and `runtime_sec` in the output JSON.
+  - Training precision, model weights, checkpoints, data, splits, edits, and `evaluate_ranking_from_score_matrix` were left unchanged; `E2`, `E5`, and `E7` were not rerun.
+- **Pre-Run Verification (`NVIDIA A100-SXM4-40GB`, `e1_seed42/best.pt`, `seed=42`, `5,112` test windows):**
+  - **Unit tests (`tests/test_eval_ranking.py`):** `8/8` passed on GPU (`6.39s`).
+  - **500-query check (`results/phase1/precision_check_500.json`):** `amp` tie_rate `8.00%` (`40/500`), expected top-1 `79.77%`, strict top-1 `76.60%`, `17.05s`; `fp32` tie_rate `4.40%` (`22/500`), expected top-1 `79.97%`, strict top-1 `78.20%`, `138.62s`; strict flips: `8` wrong→right, `0` right→wrong; `|fp32 − amp|` mean `0.0181`, median `0.0167`, p99 `0.0605`, max `0.2649`.
+  - **Check 2 — Identical `128×320` images (`results/phase1/image_duplicate_and_tie_check.json`):** `4,978 / 5,112` unique rendered images; `255` originals (`4.99%`) share an identical image with ≥1 other test original; `160` identical-image pairs (`76` same-song + `84` different-song). All **`22 / 22`** `fp32` ties in the 500-query check were **100% explained by identical `128×320` images** (`0` partial, `0` unexplained; `18` same-song + `16` diff-song tied identical-image pairs). Note: the `76` same-song duplicate-image pairs survived `D6` because `D6` deduplicates on `0.0001q` rounded tokens while `M5` renders onto the coarser `0.1`-beat grid.
+  - **Check 1 — Full `amp` reproduction (`results/phase1/eval_ranking_amp_repro.json`):** full-pool top-1 = **`0.831182` (`83.12%`)**, matching the original E1 reference (`+0.00 pp`, within `±0.50 pp`).
+- **Full E1 Old (`amp`) vs. New (`fp32`, `results/phase1/eval_ranking_fp32.json`) — No Existing Files Overwritten:**
+  - `Top-1 Pool=10`: `99.84%` → `99.84%` (`+0.00 pp`)
+  - `Top-1 Pool=100`: `98.83%` → `98.88%` (`+0.06 pp`)
+  - `Top-1 Pool=1000`: `94.15%` → `93.94%` (`−0.22 pp`)
+  - `Top-1 Pool=all (5,112)`: `83.12%` (`0.831182`) → **`83.31%` (`0.833138`)** (`+0.20 pp`)
+  - `Per-edit (all)`: `remove` `77.05% → 76.97%` (`−0.08 pp`), `reverse` `83.93% → 83.93%` (`+0.00 pp`), `switch` `88.39% → 88.54%` (`+0.16 pp`), `transfer` `82.97% → 83.69%` (`+0.72 pp`)
+  - `Pair Accuracy`: `99.68%` (`0.996772`) → `99.68%` (`0.996772`) (`+0.00 pp`)
+  - `ROC-AUC`: `0.9999` (`0.999896`) → `0.9999` (`0.999896`) (`+0.0000`)
+  - `Tie Rate (all)`: `6.24%` → **`4.38%`** (`−1.86 pp`; remaining ties attributable to identical `128×320` images)
+  - `Runtime`: `165.2s` → `1,411.3s` (`+1,246.0s`, `~23.5 min`, matching the `1,409.4s` estimate within `0.13%`)
+- **Conclusion:** Removing `bf16`/TF32 evaluation quantization cuts ties by `1.86 pp` (eliminating all non-duplicate ties) with a modest `+0.20 pp` full-pool top-1 gain (`83.12% → 83.31%`) and unchanged pair accuracy (`99.68%`) / ROC-AUC (`0.9999`). The `fp32` bug does **not** explain the baseline reversal against `E6` (`97.10%`); exact `fp32` is now the default for final reporting, and the `22` remaining ties on the 500-query subset are genuine `128×320` duplicate images.
+- **Saved Raw Score Matrix (`e1_fp32_scores.npy` & `e1_fp32_rows.csv`):** Full `5,112 × 5,112` `float32` matrix (`99.69 MB`) and aligned row metadata (`266.2 KB`) saved to `results/phase1/` (`1,450.4s`, TF32 off). Reload verification passed all 4 checks: shape `(5112, 5112)` / `float32` / all finite, exact diagonal alignment, expected top-1 `83.26%` (`0.832579`, `-0.06 pp` vs seeded draw `83.31%`), and tie rate `4.38%` (`224/5,112`, exact match).
+
+### Phase 1 (`V6` / C1) — Baseline Timing-Precision Parity Check (Pre-Registered, Dec 2026)
+- **Goal:** Determine whether `edit_distance` (`97.10%`) beats the exact-`fp32` CNN (`83.31%` full-pool top-1) only because it sees finer (`0.01q`) note durations.
+- **Token Versions Evaluated (CPU-only, `src/check_baseline_timing.py`, no changes to `src/baselines.py`, data, edits, split, or ranking code):**
+  - **A (`A_round_001`):** `(pitch, round(duration, 2))` via `elements_to_tokens` — reproduction gate: must match `97.10%` or stop.
+  - **B (`B_round_01`):** `(pitch, round(duration, 1))` — rounded directly to `0.1` beat.
+  - **C (`C_cnn_grid_01`):** pitch + duration on the CNN's `0.1`-beat grid (`quantize_time_col(onset)` / `quantize_time_col(onset + dur)` from `src/data/render.py`); pitched notes keep `min 1 px` (`0.1q`), rests (`pitch == -1`) use raw grid span (`0.0q` for micro-rests `< 0.05q`).
+  - **D (`D_pitch_only`):** `(pitch, 0.0)` — pitch only, keeping rests (`-1`).
+- **Uncertainty Method:** 95% CIs via **song-level cluster bootstrap** (`2,000` resamples, `seed=42`, weighted mean over windows in sampled songs) using per-query expected top-1 under unbiased random tie-breaking; paired gap `ED − CNN` uses saved `results/phase1/e1_fp32_scores.npy`.
+- **Pre-Registered Decision Rule (fixed before running, on `edit_distance` Version B full-pool top-1):**
+  - `≥ 90%`: *"the lead doesn't depend on fine timing"*
+  - `83.31%` up to `90%`: *"it partly depends on it"*
+  - `< 83.31%`: *"it came from fine timing"*
+- **Results (`results/phase1/baseline_timing_parity.json`, Colab CPU run, `5,112` test windows, `2,000` song-level bootstrap resamples, `seed=42`):**
+  - **CNN (`e1_fp32_scores.npy`):** expected top-1 = **`83.26%`** (95% CI: `[81.31%, 85.18%]`), tie rate = `4.38%`
+  - **Version A (`round_001` — Gate A PASSED, `diff = +0.00 pp` vs. `97.10%`):** `sum_common` = `95.81%` (tie `7.69%`) | `ukkonen` = `96.46%` (tie `5.11%`) | `tversky_equal` = `95.99%` (tie `5.16%`) | `edit_distance` = **`97.10%`** (95% CI: `[96.00%, 97.80%]`, tie `3.19%`, gap vs CNN: **`+13.70 pp [+11.95, +15.44]`**)
+    - Per-edit (`remove / reverse / switch / transfer`): `98.65% / 98.94% / 99.30% / 91.37%`
+  - **Version B (`round_01`):** `sum_common` = `95.50%` (tie `8.31%`) | `ukkonen` = `96.32%` (tie `5.46%`) | `tversky_equal` = `95.48%` (tie `5.59%`) | `edit_distance` = **`96.73%`** (95% CI: `[95.65%, 97.52%]`, tie `3.72%`, gap vs CNN: **`+13.39 pp [+11.68, +15.13]`**)
+    - Per-edit (`remove / reverse / switch / transfer`): `98.41% / 98.64% / 98.75% / 90.97%`
+  - **Version C (`cnn_grid_01`):** `sum_common` = `93.06%` (tie `10.05%`) | `ukkonen` = `94.56%` (tie `6.12%`) | `tversky_equal` = `93.60%` (tie `6.08%`) | `edit_distance` = **`96.19%`** (95% CI: `[94.99%, 97.00%]`, tie `4.03%`, gap vs CNN: **`+12.79 pp [+11.12, +14.46]`**)
+    - Per-edit (`remove / reverse / switch / transfer`): `97.06% / 98.33% / 98.36% / 90.81%`
+  - **Version D (`pitch_only`, keeping rests):** `sum_common` = `84.98%` (tie `18.97%`) | `ukkonen` = `91.86%` (tie `9.04%`) | `tversky_equal` = `86.58%` (tie `14.71%`) | `edit_distance` = **`93.35%`** (95% CI: `[91.62%, 94.50%]`, tie `7.51%`, gap vs CNN: **`+9.92 pp [+8.36, +11.49]`**)
+    - Per-edit (`remove / reverse / switch / transfer`): `96.11% / 96.66% / 95.25% / 85.13%`
+  - **Verdict (Version B rule):** `96.73% >= 90%` → **"the lead doesn't depend on fine timing"**.
+
+### Phase 1 — Part 1: Version E Rest Check (`results/phase1/rest_check_version_e.json`, Dec 2026)
+- **Token Version E (`E_pitch_only_no_rests`):** `(pitch, 0.0)` with all rests (`pitch == -1`) removed.
+- **Results (Colab CPU run, `2.84s`, `5,112` test windows, `2,000` song-level bootstrap resamples, `seed=42`):**
+  - Collapse stats: `empty_orig` = `0`, `empty_plag` = `0`, `unique_orig` = `4,835` (`unique_plag` = `5,090`), `dup_orig_groups` = `244`, `orig_windows_in_dup_groups` = `521` (`277` excess), `identical_orig_pairs` (same-song / diff-song) = `229 / 125` (`354` total), `orig_eq_plag_after_rest_removal` = **`1,182`** (`23.1%` of queries).
+  - `sum_common` = `71.65%` (tie `34.68%`) | `ukkonen` = `85.80%` (tie `13.58%`) | `tversky_equal` = `81.16%` (tie `19.42%`) | `edit_distance` = **`89.40%`** (95% CI: `[87.71%, 91.04%]`, tie `12.52%`, gap vs CNN: **`+6.22 pp [+4.85, +7.59]`**)
+  - Per-edit (`remove / reverse / switch / transfer`): `93.25% / 93.18% / 89.56% / 81.37%`
+
+### Phase 1 — Part 2: Cross-Split Duplicates Between Training & Test (`results/phase1/cross_split_duplicates.json`, Dec 2026)
+- **Question:** Does the CNN score higher on test windows that resemble its training data?
+- **Fixed Cutoffs (pre-registered, do not adjust after seeing results):**
+  - `exact`: normalized Levenshtein similarity `== 1.0`
+  - `near`: `0.9 <= sim < 1.0`
+  - `neither`: `sim < 0.9`
+  - Pitch-interval match removes rests and excludes windows with `< 8` pitched notes (`excluded_lt8`).
+- **Results (Colab CPU run, `5,112` test vs. `41,132` train originals, `2,000` song-level bootstrap resamples, `seed=42`):**
+  - **Version B (`0.1q` tokens):** `exact` = `777` win / `49` songs (CNN `77.93%`, ED-A `94.34%`) | `near` = `68` / `7` (CNN `85.29%`, ED-A `97.79%`) | `neither` = `4,267` / `283` (CNN `84.20%`, ED-A `97.42%`)
+    - Clean pool (removed `845` → `4,267` windows / `283` songs): CNN `84.54% [82.41%, 86.48%]` (tie `3.54%`) | ED-A `97.42% [96.63%, 98.06%]` (tie `2.04%`) | Gap **`+12.88 pp [+11.11, +14.78]`**
+  - **Pitch Intervals (`>= 8` notes; `39,268` train eligible):** `exact` = `905` / `68` (CNN `79.12%`, ED-A `95.41%`) | `near` = `60` / `15` (CNN `86.67%`, ED-A `99.17%`) | `neither` = `3,920` / `271` (CNN `85.40%`, ED-A `97.71%`) | `excluded_lt8` = `227` / `130` (CNN `61.89%`, ED-A `89.52%`)
+    - Clean pool (removed `965` → `4,147` windows / `296` songs): CNN `84.38% [82.31%, 86.31%]` (tie `3.67%`) | ED-A `97.26% [96.40%, 97.95%]` (tie `2.27%`) | Gap **`+12.88 pp [+11.05, +14.76]`**
+  - **Union Clean Pool (removed `999` flagged by EITHER measure → `4,113` windows / `278` songs):** CNN `84.47% [82.46%, 86.34%]` (tie `3.65%`) | ED-A `97.35% [96.49%, 97.99%]` (tie `2.14%`) | Gap **`+12.88 pp [+11.16, +14.72]`**
+
+### Phase 1 Closeout — Manual Verification Checks (Pending, Dec 2026)
+- **Summary Artifact:** `results/phase1/phase1_summary.md` (generated programmatically from saved JSONs via `mpds_replication_and_phase1.ipynb` Cell P1-P).
+- **Unrounded Clean-Pool Gap Verification (`Cell P1-M`):** `TBD`
+- **Manual Check 1 — 10 Distinct Flagged Cross-Split Duplicate Songs (`Cell P1-M`):**
+  - Reviewer verdict (how many of 10 are genuinely the same music): `8 / 10 clearly the same, 2 unsure, 0 different` (AI-assisted; I spot-checked roughly the first 10 items of each pair by eye, and the code compared the full lists)
+  - Notes / false positives spotted: No clear false positives. Pair #2 (one pitch repeated 5 times) and pair #6 (6 notes) match exactly but are too short to be sure. Pair #4 also has only 6 notes, but its unusual timings match exactly. Pairs #8–#10 differ only by tiny timing changes or very short extra notes.
+- **Manual Check 2 — 3 Hand-Counted Short Queries (`Cell P1-N` blind tokens → `Cell P1-O` answer key):**
+  - Method: worked through by hand with AI help and with the answers already known, so this was not a blind count.
+  - Query 1 (`remove`, ED right): hand count matches `Cell P1-O`? `Yes` | Notes: 3 edits to the original (0.769), 5 to the wrong song (0.500). Two of the three removed items were rests.
+  - Query 2 (`switch`, ED right): hand count matches `Cell P1-O`? `Yes` | Notes: 1 edit to the original (0.909), 7 to the wrong song (0.417). Labelled `switch` but only one note was deleted (known fallback, 12 of 5,112 copies).
+  - Query 3 (ED wrong): hand count matches `Cell P1-O`? `Yes` | Notes: 8 edits to the original (0.273), 4 to the wrong song (0.636). The melody was moved, and the wrong song matches only on 7 silent bars.
+
+- **Phase 1 closed, Dec 26, 2026.**
+  - Result: edit distance 96.96%, CNN 83.26%, gap 13.7 points
+  - (95% interval 12.0 to 15.4), full pool of 5,112.
+  - Holds across token versions A-E and with training duplicates removed.
+  - Open: one CNN training seed, bf16 training. To be covered in Phase 2.
+  - Manual checks: 3 queries: checked by hand with AI help; final counts match the code (3/5, 1/7, 8/4). Query 2 is labelled "switch" but only one note was deleted. In Query 3, the wrong song wins only on shared silent bars.
 
 
 

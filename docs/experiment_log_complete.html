@@ -1,0 +1,1926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const stored = localStorage.getItem("mpds-exp-log-color-scheme");
+      if (stored === "light" || stored === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = stored;
+      }
+    } catch (_) {}
+  </script>
+  <title>MPD-S Complete Experiment Log &amp; Visual Catalog</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-light: #f8fafc;
+      --bg-dark: #0b1120;
+      --surface-light: #ffffff;
+      --surface-dark: #131c31;
+      --surface-alt-light: #f1f5f9;
+      --surface-alt-dark: #1b2640;
+      --code-bg-light: #f1f5f9;
+      --code-bg-dark: #0d1526;
+      --border-light: #cbd5e1;
+      --border-dark: #2c3b59;
+      --text-light: #0f172a;
+      --text-dark: #f1f5f9;
+      --muted-light: #475569;
+      --muted-dark: #94a3b8;
+      --accent-light: #0369a1;
+      --accent-dark: #38bdf8;
+      --indigo-light: #4338ca;
+      --indigo-dark: #818cf8;
+      --green-light: #047857;
+      --green-dark: #34d399;
+      --amber-light: #b45309;
+      --amber-dark: #fbbf24;
+      --rose-light: #be123c;
+      --rose-dark: #fb7185;
+      --purple-light: #7e22ce;
+      --purple-dark: #c084fc;
+      --svg-box-light: #f8fafc;
+      --svg-box-dark: #172136;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --code-bg: var(--code-bg-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --accent: var(--accent-light);
+      --indigo: var(--indigo-light);
+      --green: var(--green-light);
+      --amber: var(--amber-light);
+      --rose: var(--rose-light);
+      --purple: var(--purple-light);
+      --svg-box: var(--svg-box-light);
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05);
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --code-bg: var(--code-bg-dark);
+        --border: var(--border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --accent: var(--accent-dark);
+        --indigo: var(--indigo-dark);
+        --green: var(--green-dark);
+        --amber: var(--amber-dark);
+        --rose: var(--rose-dark);
+        --purple: var(--purple-dark);
+        --svg-box: var(--svg-box-dark);
+        --shadow: 0 2px 6px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+      }
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --surface-alt: var(--surface-alt-dark);
+      --code-bg: var(--code-bg-dark);
+      --border: var(--border-dark);
+      --text: var(--text-dark);
+      --muted: var(--muted-dark);
+      --accent: var(--accent-dark);
+      --indigo: var(--indigo-dark);
+      --green: var(--green-dark);
+      --amber: var(--amber-dark);
+      --rose: var(--rose-dark);
+      --purple: var(--purple-dark);
+      --svg-box: var(--svg-box-dark);
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --code-bg: var(--code-bg-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --accent: var(--accent-light);
+      --indigo: var(--indigo-light);
+      --green: var(--green-light);
+      --amber: var(--amber-light);
+      --rose: var(--rose-light);
+      --purple: var(--purple-light);
+      --svg-box: var(--svg-box-light);
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.58;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, .mono { font-family: var(--mono); font-size: 0.87em; }
+    code {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 0.08em 0.36em;
+      border-radius: 6px;
+      word-break: break-word;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 0.72rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-weight: 700;
+      font-size: 0.96rem;
+    }
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--indigo));
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+    .nav-quick {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+    }
+    .nav-quick a {
+      font-size: 0.8rem;
+      color: var(--muted);
+      padding: 0.28rem 0.58rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .nav-quick a:hover {
+      color: var(--text);
+      border-color: var(--border);
+      background: var(--surface-alt);
+      text-decoration: none;
+    }
+    .theme-btn {
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0.36rem 0.78rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .theme-btn:hover { border-color: var(--accent); }
+
+    /* Layout */
+    .shell {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 4rem;
+    }
+
+    /* Hero */
+    .hero {
+      background:
+        radial-gradient(900px 260px at 90% -10%, color-mix(in srgb, var(--indigo) 16%, transparent), transparent 65%),
+        radial-gradient(700px 240px at 8% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
+        var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.9rem 2rem 1.6rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5rem;
+    }
+    .hero-badges {
+      display: flex;
+      gap: 0.48rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.85rem;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      font-size: 0.73rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      padding: 0.22rem 0.62rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .badge.blue { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+    .badge.green { color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, var(--border)); background: color-mix(in srgb, var(--green) 10%, var(--surface)); }
+    .badge.amber { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 40%, var(--border)); background: color-mix(in srgb, var(--amber) 10%, var(--surface)); }
+    .badge.rose { color: var(--rose); border-color: color-mix(in srgb, var(--rose) 40%, var(--border)); background: color-mix(in srgb, var(--rose) 10%, var(--surface)); }
+    .badge.indigo { color: var(--indigo); border-color: color-mix(in srgb, var(--indigo) 40%, var(--border)); background: color-mix(in srgb, var(--indigo) 10%, var(--surface)); }
+    .badge.purple { color: var(--purple); border-color: color-mix(in srgb, var(--purple) 40%, var(--border)); background: color-mix(in srgb, var(--purple) 10%, var(--surface)); }
+
+    .hero h1 {
+      margin: 0 0 0.48rem;
+      font-size: clamp(1.55rem, 2.7vw, 2.25rem);
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+    }
+    .hero p.lead {
+      margin: 0 0 1.25rem;
+      color: var(--muted);
+      max-width: 78ch;
+      font-size: 0.98rem;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 0.85rem;
+    }
+    .kpi {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.85rem 0.95rem;
+    }
+    .kpi-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .kpi-val { font-size: 1.48rem; font-weight: 800; letter-spacing: -0.02em; margin: 0.14rem 0 0.1rem; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 0.76rem; color: var(--muted); }
+
+    /* Sections / Cards */
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.4rem 1.5rem;
+      margin-bottom: 1.35rem;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 72px;
+    }
+    .sec-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.65rem;
+      margin-bottom: 1.05rem;
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-size: 1.28rem;
+      letter-spacing: -0.015em;
+    }
+    .sec-head .sec-tag {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    h3 {
+      margin: 1.2rem 0 0.52rem;
+      font-size: 1rem;
+      letter-spacing: -0.01em;
+    }
+    p { margin: 0 0 0.75rem; }
+
+    /* Grid helpers */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 1rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.9rem; }
+    .mini-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.95rem 1.05rem;
+    }
+    .mini-card h4 { margin: 0 0 0.35rem; font-size: 0.92rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+    .mini-card p { font-size: 0.85rem; color: var(--muted); margin: 0; }
+    .mini-card ul { margin: 0.45rem 0 0; padding-left: 1.15rem; font-size: 0.84rem; color: var(--muted); }
+
+    /* Callouts */
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 8%, var(--surface-alt));
+      padding: 0.78rem 1rem;
+      border-radius: 0 10px 10px 0;
+      font-size: 0.87rem;
+      margin: 0.85rem 0;
+    }
+    .callout.warn { border-left-color: var(--amber); background: color-mix(in srgb, var(--amber) 9%, var(--surface-alt)); }
+    .callout.danger { border-left-color: var(--rose); background: color-mix(in srgb, var(--rose) 9%, var(--surface-alt)); }
+    .callout.good { border-left-color: var(--green); background: color-mix(in srgb, var(--green) 9%, var(--surface-alt)); }
+
+    /* Filter toolbar */
+    .toolbar {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.85rem;
+    }
+    .pills { display: flex; gap: 0.38rem; flex-wrap: wrap; }
+    .pill {
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.3rem 0.72rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .pill:hover { border-color: var(--accent); color: var(--text); }
+    .pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .search-input {
+      font: inherit;
+      font-size: 0.82rem;
+      padding: 0.36rem 0.72rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      min-width: 230px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      padding: 0.54rem 0.72rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    .dim { color: var(--muted); }
+    .hl-good { color: var(--green); font-weight: 700; }
+    .hl-warn { color: var(--amber); font-weight: 700; }
+    .hl-bad { color: var(--rose); font-weight: 700; }
+    .hl-blue { color: var(--accent); font-weight: 700; }
+
+    /* SVG figures */
+    figure.diagram {
+      margin: 0.85rem 0 0;
+      padding: 0.9rem;
+      background: var(--svg-box);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    figure.diagram svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-width: 100%;
+    }
+    figure.diagram figcaption {
+      font-size: 0.79rem;
+      color: var(--muted);
+      margin-top: 0.55rem;
+      line-height: 1.45;
+    }
+    .svg-title { fill: var(--text); font-weight: 700; font-size: 13px; font-family: var(--sans); }
+    .svg-label { fill: var(--text); font-weight: 600; font-size: 11px; font-family: var(--sans); }
+    .svg-muted { fill: var(--muted); font-size: 10px; font-family: var(--sans); }
+    .svg-mono { fill: var(--text); font-size: 10px; font-family: var(--mono); }
+    .svg-card { fill: var(--surface); stroke: var(--border); stroke-width: 1.2; }
+    .svg-card-alt { fill: var(--surface-alt); stroke: var(--border); stroke-width: 1.2; }
+    .svg-grid { stroke: var(--border); stroke-width: 0.8; stroke-dasharray: 3 3; }
+
+    /* Legend row */
+    .legend {
+      display: flex;
+      gap: 0.95rem;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.45rem;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 0.36rem; }
+    .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+    /* Hand-check token chips */
+    .token-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.28rem;
+      margin: 0.3rem 0 0.55rem;
+    }
+    .tok {
+      font-family: var(--mono);
+      font-size: 0.73rem;
+      padding: 0.14rem 0.38rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      white-space: nowrap;
+    }
+    .tok.rest { color: var(--muted); opacity: 0.82; }
+    .tok.note { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+    .tok.same-pitch { border-color: color-mix(in srgb, var(--rose) 55%, var(--border)); background: color-mix(in srgb, var(--rose) 12%, var(--surface)); color: var(--text); font-weight: 600; }
+    .reveal-btn {
+      font: inherit;
+      font-size: 0.79rem;
+      font-weight: 600;
+      padding: 0.32rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--indigo);
+      background: color-mix(in srgb, var(--indigo) 11%, var(--surface));
+      color: var(--indigo);
+      cursor: pointer;
+      margin-top: 0.35rem;
+    }
+    .reveal-btn:hover { background: var(--indigo); color: #fff; }
+    .answer-box {
+      margin-top: 0.6rem;
+      padding: 0.65rem 0.82rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--code-bg);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      line-height: 1.5;
+    }
+    .answer-box[hidden] { display: none; }
+
+    /* Storage tiers */
+    .tier-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 0.8rem;
+      margin-bottom: 0.85rem;
+    }
+    .tier {
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 0.8rem 0.95rem;
+      background: var(--surface-alt);
+      font-size: 0.83rem;
+    }
+    .tier.drive { border-top-color: var(--green); }
+    .tier.temp { border-top-color: var(--amber); }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding-top: 1.2rem;
+      border-top: 1px solid var(--border);
+      margin-top: 2rem;
+    }
+  </style>
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>MPD-S Experiment Log &amp; Visual Catalog</span>
+      </div>
+      <nav class="nav-quick" aria-label="Section navigation">
+        <a href="#index">Index</a>
+        <a href="#architecture">Pipeline</a>
+        <a href="#m0-e0">M0/E0</a>
+        <a href="#m1-m6">Data (M1–M6)</a>
+        <a href="#core-runs">E1–E7</a>
+        <a href="#phase0">Phase 0</a>
+        <a href="#phase1">Phase 1</a>
+        <a href="#artifacts">Files</a>
+        <a href="#limits">Limits</a>
+      </nav>
+      <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle light or dark mode">
+        <span id="themeIcon">◐</span><span id="themeText">Theme</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-badges">
+        <span class="badge indigo">Park et al. (2022) HCIS 12:38</span>
+        <span class="badge blue">406,335,280 Trainable Params</span>
+        <span class="badge green">A100-SXM4-40GB + CPU</span>
+        <span class="badge amber">Companion to experiment_log_complete.md</span>
+        <span class="badge">Updated Dec 26, 2026</span>
+      </div>
+      <h1>MPD-S Replication — Complete Experiment Log &amp; Visual Catalog</h1>
+      <p class="lead">
+        End-to-end visual reference for every executed run across initial setup (<code>M0</code>, <code>E0</code>),
+        full Lakh MIDI pipeline &amp; ablations (<code>M1–M6</code>, <code>E1–E7</code>), Phase 0 exploratory data audit (Steps <code>0–6</code>),
+        and Phase 1 validation &amp; robustness checks (<code>P1-A</code> through <code>P1-P</code> — <strong>Phase 1 closed Dec 26, 2026</strong>).
+        Every metric, count, runtime, and path is copied directly from saved repository docs and executed notebook outputs;
+        deferred multi-seed and retraining items for Phase 2 are marked <strong>Not run</strong>.
+      </p>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">E1 CNN (Exact fp32, All)</div>
+          <div class="kpi-val hl-blue">83.26%</div>
+          <div class="kpi-sub">Expected top-1 &bull; seeded 83.31% &bull; tie 4.38%</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Best Baseline (ED-A 0.01q)</div>
+          <div class="kpi-val hl-good">96.96%</div>
+          <div class="kpi-sub">Expected top-1 &bull; seeded 97.10% &bull; gap +13.70 pp</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Union Clean Gap (4,113 win)</div>
+          <div class="kpi-val hl-good">+12.88 pp</div>
+          <div class="kpi-sub">95% CI [+11.16, +14.72] &bull; 999 dupes removed</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">E2 Item-Split Leakage</div>
+          <div class="kpi-val hl-warn">92.21%</div>
+          <div class="kpi-sub">+9.09 pp vs E1 amp (83.12%) &bull; PairAcc 99.70%</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">E7 Zero-Shot Transpose</div>
+          <div class="kpi-val hl-bad">6.71%</div>
+          <div class="kpi-sub">&minus;76.41 pp vs E1 &bull; PairAcc 56.83% (&plusmn;1–5 st)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Phase 0 C1 Timing Shift</div>
+          <div class="kpi-val" style="color:var(--purple);">73.91%</div>
+          <div class="kpi-sub">1,939,501 / 2,624,111 tokens change (0.01q&rarr;0.1q)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Storage & Config + Master Index -->
+    <section id="index" class="card">
+      <div class="sec-head">
+        <h2>1. Master Experiment &amp; Run Index</h2>
+        <span class="sec-tag">Interactive filter &amp; search</span>
+      </div>
+      <div class="tier-bar">
+        <div class="tier">
+          <strong>Local Repo (<code>MPD-S/</code>)</strong><br />
+          <span class="dim">Git repo (<code>sha256</code> object format): <code>src/</code>, <code>tests/</code>, <code>config.yaml</code>, <code>notebooks/</code>, <code>docs/</code>, narrative reports (<code>results/*.md|html|pdf</code>).</span>
+        </div>
+        <div class="tier drive">
+          <strong>Google Drive (<code>/content/drive/MyDrive/mpds/</code>)</strong><br />
+          <span class="dim">Persistent Colab storage: <code>checkpoints/</code>, <code>results/*.parquet|csv|json|png</code>, <code>results/phase0/</code>, <code>results/phase1/</code>, <code>code_sync/</code>.</span>
+        </div>
+        <div class="tier temp">
+          <strong>Colab Local Disk (<code>/content/</code>)</strong><br />
+          <span class="dim">Ephemeral per runtime: <code>/content/lmd_full</code>, <code>/content/mpds</code>, temp <code>lmd_full.tar.gz</code> (deleted after extract).</span>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="pills" id="expFilters" role="tablist" aria-label="Filter experiments">
+          <button class="pill active" data-filter="all" type="button">All (18)</button>
+          <button class="pill" data-filter="setup" type="button">Setup &amp; Data</button>
+          <button class="pill" data-filter="core" type="button">Core (E1–E7)</button>
+          <button class="pill" data-filter="phase0" type="button">Phase 0</button>
+          <button class="pill" data-filter="phase1" type="button">Phase 1</button>
+          <button class="pill" data-filter="partial" type="button">Partial</button>
+        </div>
+        <input id="expSearch" class="search-input" type="search" placeholder="Search ID, metric, file, cell..." aria-label="Search experiments" />
+      </div>
+
+      <div class="table-wrap">
+        <table id="expTable">
+          <thead>
+            <tr>
+              <th>Run / ID</th>
+              <th>Description</th>
+              <th>Hardware</th>
+              <th>Notebook Cell(s)</th>
+              <th>Status</th>
+              <th>Headline Result</th>
+              <th>Primary Artifact(s)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-cat="setup">
+              <td><a href="#m0-e0"><strong>M0</strong></a></td>
+              <td>50-step GPU benchmark &amp; <code>torchinfo</code> summary</td>
+              <td>A100</td>
+              <td><code>mpds_repl_p1</code> [7]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td><code>0.04221 s/step</code>, <code>7.61 GB</code> VRAM, <code>406.34M</code> params</td>
+              <td><code>bench_nvidia_a100-sxm4-40gb.json</code></td>
+            </tr>
+            <tr data-cat="setup">
+              <td><a href="#m0-e0"><strong>E0</strong></a></td>
+              <td>3-epoch end-to-end dry run (50 songs)</td>
+              <td>A100</td>
+              <td><code>mpds_repl_p1</code> [28]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td>9/9 artifacts verified; <code>best_val_loss=0.6954</code></td>
+              <td><code>results/dry_run_e0/*</code></td>
+            </tr>
+            <tr data-cat="setup">
+              <td><a href="#m1-m6"><strong>M1–M6</strong></a></td>
+              <td>Full LMD-full pipeline (screen &rarr; splits)</td>
+              <td>CPU (8w)</td>
+              <td><code>mpds_repl_p1</code> [33]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td><code>3,299</code> songs &rarr; <code>51,448</code> kept windows (<code>M2: 50.0 min</code>)</td>
+              <td><code>manifest.csv</code>, <code>*.parquet</code>, <code>splits.json</code></td>
+            </tr>
+            <tr data-cat="core">
+              <td><a href="#core-runs"><strong>E1/E3/E4 (pre-fix)</strong></a></td>
+              <td>Main song-split run (<code>bf16</code> sigmoid eval)</td>
+              <td>A100</td>
+              <td><code>mpds_repl_p1</code> [35]</td>
+              <td><span class="badge">Superseded</span></td>
+              <td>Pool <code>all = 69.82%</code> (saturated above logit ~6.24)</td>
+              <td>Replaced by <code>f32</code>-logit &amp; Phase 1 <code>fp32</code></td>
+            </tr>
+            <tr data-cat="core">
+              <td><a href="#core-runs"><strong>E1/E3/E4 (f32 logits)</strong></a></td>
+              <td>Pre-sigmoid <code>f32</code> logit re-eval (<code>amp</code> feats)</td>
+              <td>A100</td>
+              <td><code>mpds_repl_p1</code> [35, 40]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td>Pool <code>100=98.83%</code>, <code>all=83.12%</code> (+13.30 pp), <code>PairAcc=99.68%</code></td>
+              <td><code>eval_e1_seed42.json</code>, <code>checkpoints/e1_seed42/</code></td>
+            </tr>
+            <tr data-cat="core">
+              <td><a href="#core-runs"><strong>E2</strong></a></td>
+              <td>Paper-style random <code>item</code> split leakage ablation</td>
+              <td>A100</td>
+              <td><code>mpds_repl_p1</code> [37, 42]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td>Pool <code>all=92.21%</code> (+9.09 pp vs E1), <code>PairAcc=99.70%</code></td>
+              <td><code>splits_e2_item.json</code>, <code>eval_e2_seed42.json</code></td>
+            </tr>
+            <tr data-cat="core">
+              <td><a href="#core-runs"><strong>E6</strong></a></td>
+              <td>Symbolic baselines (<code>M10</code>) &amp; severity sweep</td>
+              <td>CPU</td>
+              <td><code>mpds_repl_p1</code> [39]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td><code>edit_distance</code> (<code>k=1..4</code>) = <code>97.10%</code> (<code>all</code>)</td>
+              <td><code>eval_e6_baselines.json</code>, <code>eval_e6_severity.json</code></td>
+            </tr>
+            <tr data-cat="core partial">
+              <td><a href="#core-runs"><strong>E5</strong></a></td>
+              <td>Frozen <code>E1</code> CNN severity sweep (<code>k=1, 2..4, 5..8</code>)</td>
+              <td>A100</td>
+              <td><code>mpds_repl_p1</code> [39]</td>
+              <td><span class="badge amber">k=9..12 unrun</span></td>
+              <td><code>82.67%</code> / <code>82.69%</code> / <code>78.66%</code> (<code>all</code>)</td>
+              <td><code>eval_e5_{k1,k2_4,k5_8}.json</code></td>
+            </tr>
+            <tr data-cat="core">
+              <td><a href="#core-runs"><strong>E7</strong></a></td>
+              <td>Zero-shot transposition (<code>&plusmn;1..5</code> semitones)</td>
+              <td>A100</td>
+              <td><code>mpds_repl_p1</code> [39]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td>Pool <code>all=6.71%</code> (&minus;76.41 pp), <code>PairAcc=56.83%</code></td>
+              <td><code>eval_e7_transpose.json</code></td>
+            </tr>
+            <tr data-cat="phase0">
+              <td><a href="#phase0"><strong>Phase 0</strong></a></td>
+              <td>Stratified 12-song / 36-window EDA + Step 6 stats</td>
+              <td>CPU</td>
+              <td><code>phase0</code> [1–16]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td>7 findings (<code>73.91%</code> C1, <code>122</code> twins, flat <code>transfer</code>)</td>
+              <td><code>results/phase0/*</code>, <code>docs/phase0_notes.md</code></td>
+            </tr>
+            <tr data-cat="phase1">
+              <td><a href="#phase1"><strong>P1-A..P1-C</strong></a></td>
+              <td><code>fp32</code> precision fix, pytest 8/8, 500q check</td>
+              <td>A100</td>
+              <td><code>mpds_repl_p1</code> [44–46]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td>Ties <code>8.00%&rarr;4.40%</code>, <code>8 W&rarr;R / 0 R&rarr;W</code></td>
+              <td><code>phase1/precision_check_500.json</code></td>
+            </tr>
+            <tr data-cat="phase1">
+              <td><a href="#phase1"><strong>P1-D</strong></a></td>
+              <td>Dup <code>128&times;320</code> images &amp; full <code>amp</code> repro</td>
+              <td>A100</td>
+              <td><code>mpds_repl_p1</code> [48]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td><code>22/22</code> ties = identical images; <code>amp=83.12%</code></td>
+              <td><code>image_duplicate_and_tie_check.json</code></td>
+            </tr>
+            <tr data-cat="phase1">
+              <td><a href="#phase1"><strong>P1-E</strong></a></td>
+              <td>Full <code>5,112&times;5,112</code> exact <code>fp32</code> E1 (TF32 off)</td>
+              <td>A100</td>
+              <td><code>mpds_repl_p1</code> [49–50]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td>Seeded <code>all=83.31%</code> (+0.20 pp), tie <code>4.38%</code>, <code>23.5m</code></td>
+              <td><code>phase1/eval_ranking_fp32.json</code></td>
+            </tr>
+            <tr data-cat="phase1">
+              <td><a href="#phase1"><strong>P1-F</strong></a></td>
+              <td>Save raw <code>5,112&times;5,112</code> <code>float32</code> score matrix</td>
+              <td>A100</td>
+              <td><code>mpds_repl_p1</code> [52]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td>4/4 reload checks passed; exp <code>83.26%</code>, <code>99.69 MB</code></td>
+              <td><code>e1_fp32_scores.npy</code>, <code>e1_fp32_rows.csv</code></td>
+            </tr>
+            <tr data-cat="phase1">
+              <td><a href="#phase1"><strong>P1-G..P1-I</strong></a></td>
+              <td><code>V6/C1</code> baseline timing parity (Versions A–D)</td>
+              <td>CPU</td>
+              <td><code>mpds_repl_p1</code> [54–56]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td>pytest 4/4; Ver B ED <code>96.73% &ge; 90%</code></td>
+              <td><code>phase1/baseline_timing_parity.json</code></td>
+            </tr>
+            <tr data-cat="phase1">
+              <td><a href="#phase1"><strong>P1-J..P1-L</strong></a></td>
+              <td>Version E rest check + train&harr;test dup audit</td>
+              <td>CPU</td>
+              <td><code>mpds_repl_p1</code> [58–60]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td>pytest 5/5; Ver E <code>89.40%</code>; union gap <code>+12.88 pp</code></td>
+              <td><code>rest_check_version_e.json</code>, <code>cross_split_duplicates.json</code></td>
+            </tr>
+            <tr data-cat="phase1">
+              <td><a href="#phase1-closeout"><strong>P1-M..P1-O</strong></a></td>
+              <td>Unrounded gaps, 10 distinct songs, 3q hand check</td>
+              <td>CPU</td>
+              <td><code>mpds_repl_p1</code> [62–64]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td>12.88 pp = rounding; <code>8/10</code> same, <code>2</code> unsure; 3q match (<code>3/5, 1/7, 8/4</code>)</td>
+              <td><code>flagged_10_distinct_songs.json</code></td>
+            </tr>
+            <tr data-cat="phase1">
+              <td><a href="#phase1-closeout"><strong>P1-P</strong></a></td>
+              <td>Summary MD + full edit-label mismatch audit</td>
+              <td>CPU</td>
+              <td><code>mpds_repl_p1</code> [65]</td>
+              <td><span class="badge green">Complete</span></td>
+              <td><code>12/5,112</code> (<code>0.23%</code>) mismatched; clean gap <code>+13.69 pp</code></td>
+              <td><code>phase1/phase1_summary.md</code> (<code>158 L</code>)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Architecture & Pipeline Flow Diagram -->
+    <section id="architecture" class="card">
+      <div class="sec-head">
+        <h2>2. End-to-End Pipeline, Experiment Flow &amp; Storage Map</h2>
+        <span class="sec-tag">SVG Flow Diagram</span>
+      </div>
+      <figure class="diagram">
+        <svg viewBox="0 0 1120 330" role="img" aria-label="MPD-S pipeline and experiment dependency diagram">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L9,5 L0,9 z" fill="var(--muted)" />
+            </marker>
+            <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L9,5 L0,9 z" fill="var(--accent)" />
+            </marker>
+          </defs>
+          <!-- Swimlane backgrounds -->
+          <rect x="10" y="10" width="1100" height="92" rx="10" fill="color-mix(in srgb, var(--amber) 7%, var(--surface))" stroke="var(--border)" stroke-dasharray="4 3" />
+          <text x="24" y="29" class="svg-muted" style="font-weight:700; fill:var(--amber);">COLAB EPHEMERAL / CPU STAGE — DATA PREP &amp; PHASE 0 AUDIT</text>
+
+          <rect x="10" y="114" width="1100" height="100" rx="10" fill="color-mix(in srgb, var(--accent) 6%, var(--surface))" stroke="var(--border)" stroke-dasharray="4 3" />
+          <text x="24" y="133" class="svg-muted" style="font-weight:700; fill:var(--accent);">GOOGLE DRIVE + A100 GPU STAGE — CORE REPLICATION &amp; ABLATIONS (E1–E7)</text>
+
+          <rect x="10" y="226" width="1100" height="94" rx="10" fill="color-mix(in srgb, var(--green) 6%, var(--surface))" stroke="var(--border)" stroke-dasharray="4 3" />
+          <text x="24" y="245" class="svg-muted" style="font-weight:700; fill:var(--green);">PHASE 1 VALIDATION &amp; ROBUSTNESS — EXACT FP32 + CPU AUDITS (P1-A..P1-P)</text>
+
+          <!-- Row 1 nodes -->
+          <g transform="translate(26,40)">
+            <rect width="128" height="48" rx="8" class="svg-card" />
+            <text x="64" y="20" text-anchor="middle" class="svg-label">LMD-full tarball</text>
+            <text x="64" y="36" text-anchor="middle" class="svg-muted">53,216 MIDIs (~1.7 GB)</text>
+          </g>
+          <g transform="translate(178,40)">
+            <rect width="124" height="48" rx="8" class="svg-card" />
+            <text x="62" y="20" text-anchor="middle" class="svg-label">M1 Screen</text>
+            <text x="62" y="36" text-anchor="middle" class="svg-muted">3,299 vocal songs</text>
+          </g>
+          <g transform="translate(326,40)">
+            <rect width="136" height="48" rx="8" class="svg-card" />
+            <text x="68" y="20" text-anchor="middle" class="svg-label">M2 Extract (8w)</text>
+            <text x="68" y="36" text-anchor="middle" class="svg-muted">1.67M elem / 302k bars</text>
+          </g>
+          <g transform="translate(486,40)">
+            <rect width="132" height="48" rx="8" class="svg-card" />
+            <text x="66" y="20" text-anchor="middle" class="svg-label">M3 Window (D3–D6)</text>
+            <text x="66" y="36" text-anchor="middle" class="svg-muted">71,226 &rarr; 51,448 kept</text>
+          </g>
+          <g transform="translate(642,40)">
+            <rect width="136" height="48" rx="8" class="svg-card" />
+            <text x="68" y="20" text-anchor="middle" class="svg-label">M4 Plagiarize (D9)</text>
+            <text x="68" y="36" text-anchor="middle" class="svg-muted">4 edits, k=1..4 (~25% ea)</text>
+          </g>
+          <g transform="translate(802,40)">
+            <rect width="134" height="48" rx="8" class="svg-card" />
+            <text x="67" y="20" text-anchor="middle" class="svg-label">M5/M6 Render+Split</text>
+            <text x="67" y="36" text-anchor="middle" class="svg-muted">128&times;320 | 80/10/10</text>
+          </g>
+          <g transform="translate(960,40)">
+            <rect width="132" height="48" rx="8" fill="color-mix(in srgb, var(--purple) 12%, var(--surface))" stroke="var(--purple)" stroke-width="1.4" />
+            <text x="66" y="20" text-anchor="middle" class="svg-label" style="fill:var(--purple);">Phase 0 (Steps 0–6)</text>
+            <text x="66" y="36" text-anchor="middle" class="svg-muted">12 songs + 8 charts</text>
+          </g>
+          <!-- Row 1 arrows -->
+          <line x1="154" y1="64" x2="176" y2="64" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arr)" />
+          <line x1="302" y1="64" x2="324" y2="64" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arr)" />
+          <line x1="462" y1="64" x2="484" y2="64" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arr)" />
+          <line x1="618" y1="64" x2="640" y2="64" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arr)" />
+          <line x1="778" y1="64" x2="800" y2="64" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arr)" />
+          <line x1="936" y1="64" x2="958" y2="64" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arr)" />
+
+          <!-- Row 2 nodes -->
+          <g transform="translate(26,147)">
+            <rect width="138" height="52" rx="8" class="svg-card" />
+            <text x="69" y="21" text-anchor="middle" class="svg-label">M0 + E0 Dry Run</text>
+            <text x="69" y="37" text-anchor="middle" class="svg-muted">406M params | 7.61 GB</text>
+          </g>
+          <g transform="translate(194,147)">
+            <rect width="174" height="52" rx="8" fill="color-mix(in srgb, var(--accent) 12%, var(--surface))" stroke="var(--accent)" stroke-width="1.6" />
+            <text x="87" y="21" text-anchor="middle" class="svg-label" style="fill:var(--accent);">E1 Main (song split)</text>
+            <text x="87" y="37" text-anchor="middle" class="svg-muted">100 ep &bull; bf16 train &bull; best.pt</text>
+          </g>
+          <g transform="translate(398,147)">
+            <rect width="154" height="52" rx="8" class="svg-card" />
+            <text x="77" y="21" text-anchor="middle" class="svg-label">E3/E4 f32-logit Fix</text>
+            <text x="77" y="37" text-anchor="middle" class="svg-muted">69.82% &rarr; 83.12% (amp)</text>
+          </g>
+          <g transform="translate(580,147)">
+            <rect width="154" height="52" rx="8" class="svg-card" />
+            <text x="77" y="21" text-anchor="middle" class="svg-label">E2 (item split)</text>
+            <text x="77" y="37" text-anchor="middle" class="svg-muted">100 ep &bull; all 92.21%</text>
+          </g>
+          <g transform="translate(762,147)">
+            <rect width="154" height="52" rx="8" class="svg-card" />
+            <text x="77" y="21" text-anchor="middle" class="svg-label">E5 / E7 (on E1)</text>
+            <text x="77" y="37" text-anchor="middle" class="svg-muted">Severity + Transpose</text>
+          </g>
+          <g transform="translate(944,147)">
+            <rect width="148" height="52" rx="8" class="svg-card" />
+            <text x="74" y="21" text-anchor="middle" class="svg-label">E6 Baselines (CPU)</text>
+            <text x="74" y="37" text-anchor="middle" class="svg-muted">0.01q &bull; ED 97.10%</text>
+          </g>
+          <!-- Row 2 arrows -->
+          <line x1="869" y1="88" x2="281" y2="145" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr-b)" />
+          <line x1="368" y1="173" x2="396" y2="173" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arr)" />
+          <line x1="281" y1="199" x2="281" y2="255" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arr-b)" />
+          <path d="M368 158 C460 120, 740 120, 820 145" fill="none" stroke="var(--muted)" stroke-width="1.1" stroke-dasharray="3 3" marker-end="url(#arr)" />
+
+          <!-- Row 3 nodes -->
+          <g transform="translate(26,257)">
+            <rect width="158" height="50" rx="8" class="svg-card" />
+            <text x="79" y="20" text-anchor="middle" class="svg-label">P1-A..D Tests+500q</text>
+            <text x="79" y="36" text-anchor="middle" class="svg-muted">22/22 dup img &bull; amp ok</text>
+          </g>
+          <g transform="translate(208,257)">
+            <rect width="184" height="50" rx="8" fill="color-mix(in srgb, var(--green) 12%, var(--surface))" stroke="var(--green)" stroke-width="1.6" />
+            <text x="92" y="20" text-anchor="middle" class="svg-label" style="fill:var(--green);">P1-E/F Exact fp32 Matrix</text>
+            <text x="92" y="36" text-anchor="middle" class="svg-muted">5112&times;5112 .npy (99.7 MB)</text>
+          </g>
+          <g transform="translate(416,257)">
+            <rect width="166" height="50" rx="8" class="svg-card" />
+            <text x="83" y="20" text-anchor="middle" class="svg-label">P1-G..I V6/C1 (A–D)</text>
+            <text x="83" y="36" text-anchor="middle" class="svg-muted">Ver B: 96.73% (&ge;90%)</text>
+          </g>
+          <g transform="translate(606,257)">
+            <rect width="176" height="50" rx="8" class="svg-card" />
+            <text x="88" y="20" text-anchor="middle" class="svg-label">P1-J..L Ver E + Dupes</text>
+            <text x="88" y="36" text-anchor="middle" class="svg-muted">Ver E 89.4% | Union 4,113</text>
+          </g>
+          <g transform="translate(806,257)">
+            <rect width="144" height="50" rx="8" class="svg-card" />
+            <text x="72" y="20" text-anchor="middle" class="svg-label">P1-M..O Checks</text>
+            <text x="72" y="36" text-anchor="middle" class="svg-muted">10 songs + blind 3q</text>
+          </g>
+          <g transform="translate(974,257)">
+            <rect width="118" height="50" rx="8" fill="color-mix(in srgb, var(--green) 12%, var(--surface))" stroke="var(--green)" stroke-width="1.5" />
+            <text x="59" y="20" text-anchor="middle" class="svg-label" style="fill:var(--green);">P1-P (Complete)</text>
+            <text x="59" y="36" text-anchor="middle" class="svg-muted">12/5,112 (0.23%)</text>
+          </g>
+          <!-- Row 3 arrows -->
+          <line x1="184" y1="282" x2="206" y2="282" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arr)" />
+          <line x1="392" y1="282" x2="414" y2="282" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arr)" />
+          <line x1="582" y1="282" x2="604" y2="282" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arr)" />
+          <line x1="782" y1="282" x2="804" y2="282" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arr)" />
+          <line x1="950" y1="282" x2="972" y2="282" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arr)" />
+        </svg>
+        <figcaption><strong>Figure 1.</strong> Complete dependency flow from raw LMD-full MIDI files through core replication (<code>E1–E7</code>), Phase 0 exploratory audit, and Phase 1 exact-<code>fp32</code> / CPU robustness checks. Notice how Phase 1 reuses the frozen <code>E1</code> checkpoint and saves <code>e1_fp32_scores.npy</code> once so all later audits run purely on CPU in seconds.</figcaption>
+      </figure>
+    </section>
+
+    <!-- Section A: M0 & E0 -->
+    <section id="m0-e0" class="card">
+      <div class="sec-head">
+        <h2>3. Setup, Hardware Benchmark (<code>M0</code>) &amp; Dry Run (<code>E0</code>)</h2>
+        <span class="sec-tag">mpds_replication_and_phase1.ipynb [7, 28]</span>
+      </div>
+      <figure class="diagram">
+        <svg viewBox="0 0 1080 155" role="img" aria-label="MPDSiameseCNN architecture diagram">
+          <defs>
+            <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L9,5 L0,9 z" fill="var(--accent)" />
+            </marker>
+          </defs>
+          <text x="18" y="22" class="svg-title">MPDSiameseCNN — 406,335,280 Trainable Parameters (1,625.34 MB params | Peak VRAM 7.61 GB at bs=64 bf16)</text>
+          <g transform="translate(18,40)">
+            <rect width="120" height="72" rx="8" class="svg-card" />
+            <text x="60" y="24" text-anchor="middle" class="svg-label">Input A / B</text>
+            <text x="60" y="42" text-anchor="middle" class="svg-mono">1 &times; 128 &times; 320</text>
+            <text x="60" y="58" text-anchor="middle" class="svg-muted">0.1-beat piano roll</text>
+          </g>
+          <g transform="translate(164,40)">
+            <rect width="235" height="72" rx="8" fill="color-mix(in srgb, var(--accent) 10%, var(--surface))" stroke="var(--accent)" stroke-width="1.4" />
+            <text x="117" y="21" text-anchor="middle" class="svg-label">5&times; Conv2d(k=3, p=0, bias=F)</text>
+            <text x="117" y="38" text-anchor="middle" class="svg-mono">ch [16, 64, 128, 128, 256]</text>
+            <text x="117" y="55" text-anchor="middle" class="svg-muted">stride [2,2,2,1,1] + BN2d + ReLU</text>
+          </g>
+          <g transform="translate(425,40)">
+            <rect width="150" height="72" rx="8" class="svg-card" />
+            <text x="75" y="22" text-anchor="middle" class="svg-label">Flatten + Sigmoid</text>
+            <text x="75" y="40" text-anchor="middle" class="svg-mono">256&times;11&times;35 = 98,560</text>
+            <text x="75" y="56" text-anchor="middle" class="svg-muted">D13: [0.5, 1.0) after ReLU</text>
+          </g>
+          <g transform="translate(601,40)">
+            <rect width="110" height="72" rx="8" fill="color-mix(in srgb, var(--indigo) 12%, var(--surface))" stroke="var(--indigo)" stroke-width="1.4" />
+            <text x="55" y="28" text-anchor="middle" class="svg-label" style="fill:var(--indigo);">L1 Merge</text>
+            <text x="55" y="47" text-anchor="middle" class="svg-mono">|f_a &minus; f_b|</text>
+            <text x="55" y="61" text-anchor="middle" class="svg-muted">no pitch pool</text>
+          </g>
+          <g transform="translate(737,40)">
+            <rect width="190" height="72" rx="8" class="svg-card" />
+            <text x="95" y="22" text-anchor="middle" class="svg-label">FC Head (bias=F)</text>
+            <text x="95" y="40" text-anchor="middle" class="svg-mono">98560 &rarr; 4096 &rarr; 512 &rarr; 1</text>
+            <text x="95" y="56" text-anchor="middle" class="svg-muted">BN1d + ReLU (D14)</text>
+          </g>
+          <g transform="translate(953,40)">
+            <rect width="108" height="72" rx="8" fill="color-mix(in srgb, var(--green) 10%, var(--surface))" stroke="var(--green)" stroke-width="1.4" />
+            <text x="54" y="26" text-anchor="middle" class="svg-label" style="fill:var(--green);">Raw Logit</text>
+            <text x="54" y="44" text-anchor="middle" class="svg-mono">BCEWithLogits</text>
+            <text x="54" y="59" text-anchor="middle" class="svg-muted">fp32 rank (P1)</text>
+          </g>
+          <line x1="138" y1="76" x2="162" y2="76" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr2)" />
+          <line x1="399" y1="76" x2="423" y2="76" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr2)" />
+          <line x1="575" y1="76" x2="599" y2="76" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr2)" />
+          <line x1="711" y1="76" x2="735" y2="76" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr2)" />
+          <line x1="927" y1="76" x2="951" y2="76" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#arr2)" />
+        </svg>
+        <figcaption><strong>Why <code>E7</code> transpose drops to <code>6.71%</code>:</strong> absolute <code>row = 127 &minus; pitch</code> feeds directly into <code>Linear(98,560, 4,096)</code> with no pitch-axis shift invariance. &bull; <strong>Why Phase 1 fixed <code>bf16</code> caching:</strong> <code>ReLU &rarr; Sigmoid</code> sits in <code>[0.5, 1.0)</code>, where <code>bf16</code> holds only ~128 distinct values.</figcaption>
+      </figure>
+
+      <div class="grid-2" style="margin-top:0.95rem;">
+        <div class="mini-card">
+          <h4><code>M0</code> — 50-Step A100 Benchmark <span class="badge green">Complete</span></h4>
+          <ul>
+            <li>GPU: <code>NVIDIA A100-SXM4-40GB</code> (cc 8.0, PyTorch <code>2.14.1+cu130</code>, CUDA 13.0)</li>
+            <li>Precision: <code>bf16</code>, no scaler, <code>allow_tf32=true</code>, <code>batch_size=64</code></li>
+            <li>Latency: <strong><code>0.04221 s/step</code></strong> (est. <code>18.65 s/ep</code> at 442 steps; real <code>E2</code> took ~62–64 s/ep with 642 steps + image rendering)</li>
+            <li>Peak VRAM: <strong><code>7.607 GB</code></strong> (<code>8,167,845,888</code> bytes)</li>
+            <li>Saved: <code>/content/drive/MyDrive/mpds/results/bench_nvidia_a100-sxm4-40gb.json</code></li>
+          </ul>
+        </div>
+        <div class="mini-card">
+          <h4><code>E0</code> — 3-Epoch Dry Run (50 Songs) <span class="badge green">Complete</span></h4>
+          <ul>
+            <li>Windows: <code>100</code> (<code>80 / 10 / 10</code> song split; <code>remove:34, reverse:24, transfer:23, switch:19</code>)</li>
+            <li>Training: <code>0.15–0.19 s/ep</code>, VRAM <code>0.49 GB</code>, <code>best_val_loss=0.6954</code> (ep 1)</li>
+            <li>Metrics: <code>M9</code> ranking <code>10=0.80, 100=0.90, 1000=0.80, all=0.70</code>, <code>PairAcc=0.50</code>, <code>AUC=0.95</code>; <code>M10</code> all <code>1.00</code></li>
+            <li>Saved 9 verified files in <code>results/dry_run_e0/</code> (<code>manifest.csv</code>, 3 parquets, <code>pair_grid_16.png</code>, <code>splits.json</code>, <code>train_log.csv</code>, <code>eval_ranking.json</code>, <code>baselines.json</code>)</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section B: M1-M6 -->
+    <section id="m1-m6" class="card">
+      <div class="sec-head">
+        <h2>4. Full LMD-full Data Pipeline Calibration (<code>M1 &rarr; M6</code>)</h2>
+        <span class="sec-tag">mpds_replication_and_phase1.ipynb [33] &bull; CPU (8 workers) &bull; M2 = 2,998.4 s (50.0 min)</span>
+      </div>
+      <div class="grid-2">
+        <figure class="diagram" style="margin:0;">
+          <svg viewBox="0 0 540 245" role="img" aria-label="Park et al vs replication dataset scale chart">
+            <text x="12" y="20" class="svg-title">Scale vs. Park et al. (2022) (Ratio = Ours / Paper)</text>
+            <!-- M3/M6 horizontal ratio bars (max 3.2x -> 310px) -->
+            <line x1="175" y1="38" x2="175" y2="210" stroke="var(--border)" stroke-width="1" />
+            <line x1="272" y1="38" x2="272" y2="210" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="4 3" />
+            <text x="272" y="226" text-anchor="middle" class="svg-muted" style="fill:var(--accent);">1.0&times; (Paper)</text>
+            <text x="369" y="226" text-anchor="middle" class="svg-muted">2.0&times;</text>
+            <text x="466" y="226" text-anchor="middle" class="svg-muted">3.0&times;</text>
+            <line x1="369" y1="38" x2="369" y2="210" class="svg-grid" />
+            <line x1="466" y1="38" x2="466" y2="210" class="svg-grid" />
+
+            <!-- M1 -->
+            <text x="167" y="60" text-anchor="end" class="svg-label">M1 Songs (3,299)</text>
+            <rect x="175" y="47" width="97" height="19" rx="4" fill="var(--green)" />
+            <text x="278" y="60" class="svg-mono">1.00&times; (of 53,216)</text>
+            <!-- M2 -->
+            <text x="167" y="94" text-anchor="end" class="svg-label">M2 Bars (302,672)</text>
+            <rect x="175" y="81" width="176" height="19" rx="4" fill="var(--accent)" />
+            <text x="357" y="94" class="svg-mono">1.82&times; (vs 166,445*)</text>
+            <!-- M3 raw -->
+            <text x="167" y="128" text-anchor="end" class="svg-label">M3 Raw Win (71,226)</text>
+            <rect x="175" y="115" width="182" height="19" rx="4" fill="var(--indigo)" />
+            <text x="363" y="128" class="svg-mono">1.88&times; (vs 37,920)</text>
+            <!-- M3 kept -->
+            <text x="167" y="162" text-anchor="end" class="svg-label">M3 Kept Win (51,448)</text>
+            <rect x="175" y="149" width="282" height="19" rx="4" fill="var(--amber)" />
+            <text x="462" y="162" class="svg-mono">2.91&times;</text>
+            <!-- M6 test -->
+            <text x="167" y="196" text-anchor="end" class="svg-label">M6 Test Pool (5,112)</text>
+            <rect x="175" y="183" width="280" height="19" rx="4" fill="var(--rose)" />
+            <text x="460" y="196" class="svg-mono">2.89&times;</text>
+          </svg>
+          <figcaption>*Paper's <code>166,445</code> bars is the sum of 5 listed time signatures (lower bound). Retention: <code>72.2%</code> vs paper <code>~46.7%</code>.</figcaption>
+        </figure>
+
+        <figure class="diagram" style="margin:0;">
+          <svg viewBox="0 0 540 245" role="img" aria-label="M3 filtering funnel and time signature distribution">
+            <text x="12" y="20" class="svg-title">M3 Filtering Funnel &amp; Top Time Signatures</text>
+            <!-- Funnel -->
+            <text x="12" y="47" class="svg-label">Raw 8-bar windows: 71,226 (100%)</text>
+            <rect x="12" y="54" width="510" height="22" rx="5" fill="var(--indigo)" opacity="0.88" />
+            <text x="20" y="69" font-size="10" fill="#fff" font-weight="700">71,226 raw (stride 4 bars)</text>
+
+            <rect x="12" y="83" width="368" height="22" rx="5" fill="var(--green)" />
+            <rect x="380" y="83" width="64" height="22" rx="0" fill="var(--amber)" />
+            <rect x="444" y="83" width="78" height="22" rx="5" fill="var(--rose)" />
+            <text x="20" y="98" font-size="10" fill="#fff" font-weight="700">51,448 kept (72.2%)</text>
+            <text x="12" y="121" class="svg-muted">Dropped D5 (&gt;80% rests): 10,900 (15.3%)  &bull;  Dropped D6 (exact-float dup): 8,878 (12.5%)</text>
+
+            <!-- Time signature bars -->
+            <text x="12" y="151" class="svg-label">Top M2 Time Signatures (302,672 total bars)</text>
+            <rect x="12" y="160" width="420" height="20" rx="4" fill="var(--accent)" />
+            <rect x="433" y="160" width="29" height="20" rx="2" fill="var(--indigo)" />
+            <rect x="463" y="160" width="26" height="20" rx="2" fill="var(--purple)" />
+            <rect x="490" y="160" width="14" height="20" rx="2" fill="var(--green)" />
+            <rect x="505" y="160" width="17" height="20" rx="3" fill="var(--amber)" />
+            <text x="20" y="174" font-size="10" fill="#fff" font-weight="700">4/4: 249,601 (82.5% vs ~92% paper)</text>
+            <text x="12" y="198" class="svg-muted">3/4: 17,425 (5.8%) &bull; 2/4: 15,357 (5.1%) &bull; 6/8: 8,333 (2.8%) &bull; 2/2: 3,620 (1.2%)</text>
+            <text x="12" y="214" class="svg-muted">12/8: 1,996 &bull; 1/4: 1,441 &bull; 3/8: 1,276 &bull; 6/4: 831 &bull; 1/8: 701 (+27 rarer meters)</text>
+            <text x="12" y="232" class="svg-muted">M4 balance: remove 12,839 | reverse 12,943 | switch 12,814 | transfer 12,852</text>
+          </svg>
+          <figcaption>Saved in <code>/content/drive/MyDrive/mpds/results/</code>: <code>manifest.csv</code>, <code>extracted_elements.parquet</code>, <code>windows.parquet</code>, <code>plagiarized_windows.parquet</code>, <code>pair_grid_16.png</code>, <code>splits.json</code> (<code>41,132 / 5,204 / 5,112</code>).</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Section C: Core E1-E7 Charts -->
+    <section id="core-runs" class="card">
+      <div class="sec-head">
+        <h2>5. Core Replication, Leakage Ablation, Baselines &amp; Stress Tests (<code>E1–E7</code>)</h2>
+        <span class="sec-tag">mpds_replication_and_phase1.ipynb [35, 37, 39, 40, 42]</span>
+      </div>
+
+      <div class="grid-2">
+        <!-- Pool-size scaling chart -->
+        <figure class="diagram" style="margin:0;">
+          <svg viewBox="0 0 540 256" role="img" aria-label="Ranking accuracy across candidate pool sizes">
+            <text x="12" y="20" class="svg-title">Top-1 Ranking Accuracy vs. Candidate Pool Size</text>
+            <!-- Y axis: 0% at y=225, 100% at y=45 (height 180px => 1.8px per %) -->
+            <line x1="56" y1="45" x2="56" y2="225" stroke="var(--border)" stroke-width="1" />
+            <line x1="56" y1="225" x2="505" y2="225" stroke="var(--border)" stroke-width="1" />
+            <line x1="56" y1="45" x2="505" y2="45" class="svg-grid" />
+            <line x1="56" y1="90" x2="505" y2="90" class="svg-grid" />
+            <line x1="56" y1="135" x2="505" y2="135" class="svg-grid" />
+            <line x1="56" y1="180" x2="505" y2="180" class="svg-grid" />
+            <!-- Paper 98.70% line -->
+            <line x1="56" y1="47.3" x2="505" y2="47.3" stroke="var(--amber)" stroke-width="1.3" stroke-dasharray="5 3" />
+            <text x="502" y="42" text-anchor="end" class="svg-muted" style="fill:var(--amber); font-weight:700;">Paper Table 3: 98.70%</text>
+
+            <text x="48" y="49" text-anchor="end" class="svg-muted">100%</text>
+            <text x="48" y="94" text-anchor="end" class="svg-muted">75%</text>
+            <text x="48" y="139" text-anchor="end" class="svg-muted">50%</text>
+            <text x="48" y="184" text-anchor="end" class="svg-muted">25%</text>
+            <text x="48" y="229" text-anchor="end" class="svg-muted">0%</text>
+
+            <!-- X positions: 10->105, 100->225, 1000->345, all->465 -->
+            <text x="105" y="242" text-anchor="middle" class="svg-label">Pool = 10</text>
+            <text x="225" y="242" text-anchor="middle" class="svg-label">Pool = 100</text>
+            <text x="345" y="242" text-anchor="middle" class="svg-label">Pool = 1,000</text>
+            <text x="465" y="242" text-anchor="middle" class="svg-label">All (5,112)</text>
+
+            <!-- E2 Item split: 99.73, 98.89, 96.70, 92.21 -->
+            <polyline fill="none" stroke="var(--purple)" stroke-width="2.4" points="105,45.5 225,47.0 345,50.9 465,59.0" />
+            <circle cx="105" cy="45.5" r="3.5" fill="var(--purple)" />
+            <circle cx="225" cy="47.0" r="3.5" fill="var(--purple)" />
+            <circle cx="345" cy="50.9" r="3.5" fill="var(--purple)" />
+            <circle cx="465" cy="59.0" r="4" fill="var(--purple)" />
+            <text x="472" y="61" class="svg-mono" style="fill:var(--purple); font-weight:700;">92.2%</text>
+
+            <!-- E1 fp32 (seeded): 99.84, 98.88, 93.94, 83.31 -->
+            <polyline fill="none" stroke="var(--green)" stroke-width="2.4" points="105,45.3 225,47.0 345,55.9 465,75.0" />
+            <circle cx="105" cy="45.3" r="3.5" fill="var(--green)" />
+            <circle cx="225" cy="47.0" r="3.5" fill="var(--green)" />
+            <circle cx="345" cy="55.9" r="3.5" fill="var(--green)" />
+            <circle cx="465" cy="75.0" r="4" fill="var(--green)" />
+            <text x="472" y="78" class="svg-mono" style="fill:var(--green); font-weight:700;">83.3%</text>
+
+            <!-- E1 pre-fix bf16 sig: 99.77, 98.32, 88.63, 69.82 -->
+            <polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 3" points="105,45.4 225,48.0 345,65.5 465,99.3" />
+            <circle cx="105" cy="45.4" r="3" fill="var(--accent)" />
+            <circle cx="225" cy="48.0" r="3" fill="var(--accent)" />
+            <circle cx="345" cy="65.5" r="3" fill="var(--accent)" />
+            <circle cx="465" cy="99.3" r="3.5" fill="var(--accent)" />
+            <text x="472" y="102" class="svg-mono" style="fill:var(--accent);">69.8%</text>
+
+            <!-- E7 transpose: 53.15, 32.10, 14.05, 6.71 -->
+            <polyline fill="none" stroke="var(--rose)" stroke-width="2.4" points="105,129.3 225,167.2 345,199.7 465,212.9" />
+            <circle cx="105" cy="129.3" r="3.5" fill="var(--rose)" />
+            <circle cx="225" cy="167.2" r="3.5" fill="var(--rose)" />
+            <circle cx="345" cy="199.7" r="3.5" fill="var(--rose)" />
+            <circle cx="465" cy="212.9" r="4" fill="var(--rose)" />
+            <text x="472" y="216" class="svg-mono" style="fill:var(--rose); font-weight:700;">6.7%</text>
+          </svg>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:var(--purple);"></span>E2 Item Split (leakage)</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--green);"></span>E1 Song Split (fp32)</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--accent);"></span>E1 Pre-fix (bf16 sig)</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--rose);"></span>E7 Zero-Shot Transpose</span>
+          </div>
+          <figcaption><code>E1 fp32</code> (<code>all=83.31%</code> seeded) replaced <code>E1 amp</code> (<code>83.12%</code>); <code>E2</code>, <code>E5</code>, and <code>E7</code> remain on <code>amp</code> <code>f32</code>-logit eval.</figcaption>
+        </figure>
+
+        <!-- Severity sweep E5 vs E6 -->
+        <figure class="diagram" style="margin:0;">
+          <svg viewBox="0 0 540 280" role="img" aria-label="Edit severity sweep E5 CNN vs E6 baselines">
+            <text x="12" y="20" class="svg-title">Severity Sweep: E5 CNN vs. E6 Baselines (All = 5,112)</text>
+            <!-- Y axis: 70% at y=225, 100% at y=45 (6px per %) -->
+            <line x1="56" y1="45" x2="56" y2="225" stroke="var(--border)" stroke-width="1" />
+            <line x1="56" y1="225" x2="505" y2="225" stroke="var(--border)" stroke-width="1" />
+            <line x1="56" y1="45" x2="505" y2="45" class="svg-grid" />
+            <line x1="56" y1="105" x2="505" y2="105" class="svg-grid" />
+            <line x1="56" y1="165" x2="505" y2="165" class="svg-grid" />
+            <text x="48" y="49" text-anchor="end" class="svg-muted">100%</text>
+            <text x="48" y="109" text-anchor="end" class="svg-muted">90%</text>
+            <text x="48" y="169" text-anchor="end" class="svg-muted">80%</text>
+            <text x="48" y="229" text-anchor="end" class="svg-muted">70%</text>
+
+            <text x="105" y="242" text-anchor="middle" class="svg-label">k = 1</text>
+            <text x="225" y="242" text-anchor="middle" class="svg-label">k = 2..4</text>
+            <text x="345" y="242" text-anchor="middle" class="svg-label">k = 5..8</text>
+            <text x="465" y="242" text-anchor="middle" class="svg-label">k = 9..12</text>
+
+            <!-- E6 edit_distance: 97.10, 97.71, 96.34, 95.13 -->
+            <polyline fill="none" stroke="var(--green)" stroke-width="2.5" points="105,62.4 225,58.7 345,67.0 465,74.2" />
+            <circle cx="105" cy="62.4" r="3.5" fill="var(--green)" />
+            <circle cx="225" cy="58.7" r="3.5" fill="var(--green)" />
+            <circle cx="345" cy="67.0" r="3.5" fill="var(--green)" />
+            <circle cx="465" cy="74.2" r="4" fill="var(--green)" />
+            <text x="472" y="77" class="svg-mono" style="fill:var(--green); font-weight:700;">95.1%</text>
+
+            <!-- E6 ukkonen: 97.44, 96.28, 93.47, 88.91 -->
+            <polyline fill="none" stroke="var(--indigo)" stroke-width="2" points="105,60.4 225,67.3 345,84.2 465,111.5" />
+            <circle cx="105" cy="60.4" r="3" fill="var(--indigo)" />
+            <circle cx="225" cy="67.3" r="3" fill="var(--indigo)" />
+            <circle cx="345" cy="84.2" r="3" fill="var(--indigo)" />
+            <circle cx="465" cy="111.5" r="3.5" fill="var(--indigo)" />
+            <text x="472" y="114" class="svg-mono" style="fill:var(--indigo);">88.9%</text>
+
+            <!-- E6 sum_common: 96.75, 95.66, 92.37, 86.83 -->
+            <polyline fill="none" stroke="var(--amber)" stroke-width="2" stroke-dasharray="5 3" points="105,64.5 225,71.0 345,90.8 465,124.0" />
+            <circle cx="105" cy="64.5" r="3" fill="var(--amber)" />
+            <circle cx="225" cy="71.0" r="3" fill="var(--amber)" />
+            <circle cx="345" cy="90.8" r="3" fill="var(--amber)" />
+            <circle cx="465" cy="124.0" r="3.5" fill="var(--amber)" />
+            <text x="472" y="128" class="svg-mono" style="fill:var(--amber);">86.8%</text>
+
+            <!-- E5 CNN (f32 logits amp): 82.67, 82.69, 78.66 -->
+            <polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="105,149.0 225,148.9 345,173.0" />
+            <circle cx="105" cy="149.0" r="4" fill="var(--accent)" />
+            <circle cx="225" cy="148.9" r="4" fill="var(--accent)" />
+            <circle cx="345" cy="173.0" r="4" fill="var(--accent)" />
+            <text x="353" y="177" class="svg-mono" style="fill:var(--accent); font-weight:700;">78.7%</text>
+            <text x="465" y="186" text-anchor="middle" class="svg-muted"><tspan x="465" dy="0">(CNN k=9..12</tspan><tspan x="465" dy="12">not run)</tspan></text>
+
+            <text x="12" y="268" class="svg-muted">E6 uses 0.01q tokens. E5 re-evaluates frozen E1 best.pt (no retraining).</text>
+          </svg>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:var(--green);"></span>E6 edit_distance</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--indigo);"></span>E6 ukkonen</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--amber);"></span>E6 sum_common</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--accent);"></span>E5 CNN (E1 weights)</span>
+          </div>
+        </figure>
+      </div>
+
+      <div class="grid-2" style="margin-top:0.95rem;">
+        <!-- Table 4 Paper vs E6 -->
+        <figure class="diagram" style="margin:0;">
+          <svg viewBox="0 0 540 210" role="img" aria-label="Paper Table 4 vs Our E6 baselines">
+            <text x="12" y="20" class="svg-title">Table 4 Comparison (Default D9: k = 1..4)</text>
+            <!-- Y axis base 190, top 45 (145px => 1.45px/%) -->
+            <text x="12" y="55" class="svg-label">sum_common</text>
+            <rect x="132" y="42" width="144" height="12" rx="3" fill="var(--muted)" opacity="0.55" />
+            <text x="281" y="52" class="svg-mono">39.91% (Paper)</text>
+            <rect x="132" y="56" width="345" height="12" rx="3" fill="var(--amber)" />
+            <text x="482" y="66" class="svg-mono">95.81%</text>
+
+            <text x="12" y="95" class="svg-label">tversky_equal*</text>
+            <rect x="132" y="82" width="168" height="12" rx="3" fill="var(--muted)" opacity="0.55" />
+            <text x="305" y="92" class="svg-mono">46.58% (Paper)</text>
+            <rect x="132" y="96" width="346" height="12" rx="3" fill="var(--purple)" />
+            <text x="482" y="106" class="svg-mono">95.99%</text>
+
+            <text x="12" y="135" class="svg-label">ukkonen*</text>
+            <rect x="132" y="122" width="166" height="12" rx="3" fill="var(--muted)" opacity="0.55" />
+            <text x="303" y="132" class="svg-mono">46.07% (Paper)</text>
+            <rect x="132" y="136" width="347" height="12" rx="3" fill="var(--indigo)" />
+            <text x="483" y="146" class="svg-mono">96.46%</text>
+
+            <text x="12" y="175" class="svg-label">edit_distance</text>
+            <rect x="132" y="162" width="274" height="12" rx="3" fill="var(--muted)" opacity="0.55" />
+            <text x="411" y="172" class="svg-mono">76.03% (Paper)</text>
+            <rect x="132" y="176" width="350" height="12" rx="3" fill="var(--green)" />
+            <text x="487" y="186" class="svg-mono">97.10%</text>
+          </svg>
+          <figcaption>*<strong>Partially reproduced ordering:</strong> <code>edit_distance</code> is highest and <code>sum_common</code> lowest in both, but middle pair <code>ukkonen</code> &amp; <code>tversky_equal</code> swap. Core paper claim (+22.67 pp CNN over baseline) <strong>reversed</strong> on full 5,112 pool.</figcaption>
+        </figure>
+
+        <!-- Per-edit E4 -->
+        <figure class="diagram" style="margin:0;">
+          <svg viewBox="0 0 540 210" role="img" aria-label="Per-edit accuracy E4 CNN vs ED-A">
+            <text x="12" y="20" class="svg-title">Per-Edit Top-1 (All = 5,112, Seeded)</text>
+            <!-- scale: 0..100% -> width 320px from x=96 (ends at 416) -->
+            <text x="12" y="55" class="svg-label">switch</text>
+            <rect x="96" y="40" width="238" height="10" rx="2" fill="var(--muted)" opacity="0.45" />
+            <rect x="96" y="51" width="283" height="10" rx="2" fill="var(--accent)" />
+            <rect x="96" y="62" width="318" height="10" rx="2" fill="var(--green)" />
+            <text x="424" y="60" class="svg-mono">88.5% / 99.3%</text>
+
+            <text x="12" y="96" class="svg-label">reverse</text>
+            <rect x="96" y="81" width="222" height="10" rx="2" fill="var(--muted)" opacity="0.45" />
+            <rect x="96" y="92" width="269" height="10" rx="2" fill="var(--accent)" />
+            <rect x="96" y="103" width="317" height="10" rx="2" fill="var(--green)" />
+            <text x="424" y="101" class="svg-mono">83.9% / 98.9%</text>
+
+            <text x="12" y="137" class="svg-label">transfer</text>
+            <rect x="96" y="122" width="222" height="10" rx="2" fill="var(--muted)" opacity="0.45" />
+            <rect x="96" y="133" width="268" height="10" rx="2" fill="var(--accent)" />
+            <rect x="96" y="144" width="292" height="10" rx="2" fill="var(--green)" />
+            <text x="424" y="142" class="svg-mono">83.7% / 91.4%</text>
+
+            <text x="12" y="178" class="svg-label">remove</text>
+            <rect x="96" y="163" width="211" height="10" rx="2" fill="var(--muted)" opacity="0.45" />
+            <rect x="96" y="174" width="246" height="10" rx="2" fill="var(--accent)" />
+            <rect x="96" y="185" width="316" height="10" rx="2" fill="var(--green)" />
+            <text x="424" y="183" class="svg-mono">77.0% / 98.6%</text>
+          </svg>
+          <figcaption>Bars: <span style="color:var(--muted);">■</span> Pre-fix <code>bf16</code> &nbsp; <span style="color:var(--accent);">■</span> E1 exact <code>fp32</code> &nbsp; <span style="color:var(--green);">■</span> ED-A (<code>0.01q</code>). Shifting notes left in <code>remove</code> hits the CNN hardest (<code>76.97%</code>); swapping two bars in <code>transfer</code> hits token ED hardest (<code>91.37%</code>).</figcaption>
+        </figure>
+      </div>
+      <div class="callout warn">
+        <strong><code>E2</code> Recovery Note:</strong> Colab recycled the A100 runtime during Cell <code>37</code> after epoch 83–99 (<code>Epoch 82/100: val_loss=0.0058</code> visible in notebook output). Because <code>best.pt</code> was checkpointed to Drive during training, <strong>Cell <code>42</code></strong> loaded <code>checkpoints/e2_seed42/best.pt</code> and produced <code>eval_e2_seed42.json</code> (<code>92.21%</code> on <code>pool=all</code>).
+      </div>
+    </section>
+
+    <!-- Section D: Phase 0 -->
+    <section id="phase0" class="card">
+      <div class="sec-head">
+        <h2>6. Phase 0 — Exploratory Data Audit (Steps <code>0–6</code>)</h2>
+        <span class="sec-tag">phase0_explore.ipynb &bull; 12 songs &times; 3 windows (seed=42) &bull; Dec 22, 2026</span>
+      </div>
+      <div class="grid-3">
+        <div class="mini-card">
+          <h4>1. C1 Timing Shift <span class="badge purple">V6 / C1</span></h4>
+          <p><strong>1,939,501 / 2,624,111 (73.91%)</strong> tokens change duration from <code>0.01q &rarr; 0.1q</code>. 16th notes (<code>0.25q</code>, ~155k) and triplets (<code>0.33q/0.67q</code>) alias; Song 7 bar 12 had a <code>0.0014q</code> micro-rest.</p>
+        </div>
+        <div class="mini-card">
+          <h4>2. Hidden Cross-Song Twins <span class="badge rose">V4</span></h4>
+          <p><code>023ed4cb81</code> &amp; <code>7a131ebb10</code> are identical 117-note songs differing only by GM patch (bypassed MD5 dedup). In <code>test</code>, <strong>122 windows (2.39%)</strong> have an exact <code>ed=0</code> twin from a <em>different</em> <code>song_id</code>.</p>
+        </div>
+        <div class="mini-card">
+          <h4>3. Pool Crowding <span class="badge blue">V6 / V8</span></h4>
+          <p>Nearest wrong candidate Levenshtein distance: <strong>median <code>34.0</code></strong> (different song, <code>3.15% &le; 3</code>) and <strong>median <code>16.0</code></strong> (any window, <code>10.25% &le; 3</code>), vs edits of <code>1–13</code> tokens.</p>
+        </div>
+        <div class="mini-card">
+          <h4>4. <code>transfer</code> Ignores <code>k</code> <span class="badge amber">V5</span></h4>
+          <p><code>gen_transfer</code> always swaps 2 bars regardless of <code>k</code>. 512&times;16 boxplot check (<code>V5.7</code>) showed flat medians <strong><code>12/12/12/12</code></strong> (<code>max=50</code>).</p>
+        </div>
+        <div class="mini-card">
+          <h4>5. Extraction &amp; Rest Filter <span class="badge green">V4 / V5</span></h4>
+          <p><strong>11 / 12</strong> sampled songs hit <code>100.0%</code> note match (<code>0.0000q</code> shift). Barline tie-splits occur on all 12 songs. Sparse 2-note windows pass count-based <code>D5</code>. <code>D6</code> verified bit-exact (<code>diff=0.000000</code>).</p>
+        </div>
+        <div class="mini-card">
+          <h4>6. Odd-Meter Overflows <span class="badge rose">Phase 2</span></h4>
+          <p>Song 8 (<code>d5238983e5</code>, 33 odd-meter changes) had 6 overflowing bars; bar 46 (<code>3/8</code>) scaled a <code>2.5q</code> rest to <code>6.6667q</code>, giving <strong><code>44/123 (35.77%)</code></strong> match.</p>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:0.95rem;">
+        <figure class="diagram" style="margin:0;">
+          <svg viewBox="0 0 540 205" role="img" aria-label="V5.7 median edit distance per generator and severity">
+            <text x="12" y="20" class="svg-title">V5.7 Median Edit Distance Across Severity (n=512 &times; 16)</text>
+            <!-- Y: 0 at y=165, 14 at y=45 (~8.57px per token) -->
+            <line x1="48" y1="45" x2="48" y2="165" stroke="var(--border)" />
+            <line x1="48" y1="165" x2="500" y2="165" stroke="var(--border)" />
+            <line x1="48" y1="62.1" x2="500" y2="62.1" class="svg-grid" />
+            <line x1="48" y1="113.6" x2="500" y2="113.6" class="svg-grid" />
+            <text x="41" y="66" text-anchor="end" class="svg-muted">12</text>
+            <text x="41" y="117" text-anchor="end" class="svg-muted">6</text>
+            <text x="41" y="169" text-anchor="end" class="svg-muted">0</text>
+            <text x="105" y="182" text-anchor="middle" class="svg-label">k1</text>
+            <text x="225" y="182" text-anchor="middle" class="svg-label">k2_4</text>
+            <text x="345" y="182" text-anchor="middle" class="svg-label">k5_8</text>
+            <text x="465" y="182" text-anchor="middle" class="svg-label">k9_12</text>
+            <!-- transfer flat 12,12,12,12 -->
+            <polyline fill="none" stroke="var(--rose)" stroke-width="2.6" stroke-dasharray="6 3" points="105,62.1 225,62.1 345,62.1 465,62.1" />
+            <circle cx="105" cy="62.1" r="3.5" fill="var(--rose)" />
+            <circle cx="225" cy="62.1" r="3.5" fill="var(--rose)" />
+            <circle cx="345" cy="62.1" r="3.5" fill="var(--rose)" />
+            <circle cx="465" cy="62.1" r="3.5" fill="var(--rose)" />
+            <text x="472" y="66" class="svg-mono" style="fill:var(--rose); font-weight:700;">12 (flat)</text>
+            <!-- switch 2,5,10,13 -->
+            <polyline fill="none" stroke="var(--indigo)" stroke-width="2.3" points="105,147.9 225,122.1 345,79.3 465,53.6" />
+            <circle cx="465" cy="53.6" r="3.5" fill="var(--indigo)" />
+            <text x="472" y="52" class="svg-mono" style="fill:var(--indigo);">13</text>
+            <!-- remove 1,3,6,10 -->
+            <polyline fill="none" stroke="var(--accent)" stroke-width="2.3" points="105,156.4 225,139.3 345,113.6 465,79.3" />
+            <circle cx="465" cy="79.3" r="3.5" fill="var(--accent)" />
+            <text x="472" y="83" class="svg-mono" style="fill:var(--accent);">10</text>
+            <!-- reverse 2,2,6,8 -->
+            <polyline fill="none" stroke="var(--green)" stroke-width="2.3" points="105,147.9 225,147.9 345,113.6 465,96.4" />
+            <circle cx="465" cy="96.4" r="3.5" fill="var(--green)" />
+            <text x="472" y="100" class="svg-mono" style="fill:var(--green);">8</text>
+          </svg>
+          <figcaption>Legend: <span style="color:var(--rose);">--</span> transfer &bull; <span style="color:var(--indigo);">—</span> switch &bull; <span style="color:var(--accent);">—</span> remove &bull; <span style="color:var(--green);">—</span> reverse.</figcaption>
+        </figure>
+
+        <div class="mini-card">
+          <h4>7. Step 6 Full-Dataset Summary <span class="badge blue">13.1 s CPU</span></h4>
+          <ul>
+            <li><strong>Songs / windows:</strong> <code>3,299</code> extracted, <code>3,263</code> w/ windows, <code>51,448</code> kept, <code>5,112</code> test</li>
+            <li><strong>Notes / window:</strong> mean <code>28.69</code>, median <code>27.0</code> (<code>p10–p90: 12–46</code>) — below &ldquo;40 notes&rdquo; assumption</li>
+            <li><strong>Elements / window (incl. rests):</strong> mean <code>51.01</code>, median <code>47.0</code>; rest ratio mean <code>0.4195</code>, median <code>0.486</code></li>
+            <li><strong>Windows / song:</strong> mean <code>15.77</code>, median <code>15.0</code>, <strong>max <code>109</code></strong></li>
+            <li><strong>Pitch range:</strong> <code>0–104</code>; top 5: <code>A4</code> (<code>126,816</code>), <code>G4</code> (<code>117,006</code>), <code>C5</code> (<code>94,279</code>), <code>D5</code> (<code>88,586</code>), <code>E4</code> (<code>86,273</code>)</li>
+            <li><strong>GM patch quirk:</strong> Song 5 <code>T4 MELODY</code> (vocal range <code>B2–D5</code>) uses <code>Fretless Bass</code></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section E: Phase 1 -->
+    <section id="phase1" class="card">
+      <div class="sec-head">
+        <h2>7. Phase 1 — Precision Fix, Timing Parity, Rest Check &amp; Duplicate Audit</h2>
+        <span class="sec-tag">mpds_replication_and_phase1.ipynb [44–65] &bull; P1-A through P1-P</span>
+      </div>
+
+      <h3>7.1 Exact <code>fp32</code> Evaluation Precision Fix (<code>P1-A..P1-F</code>, A100)</h3>
+      <div class="grid-3">
+        <div class="mini-card">
+          <h4>500-Query Check (<code>P1-C</code>) <span class="badge green">8/8 pytest</span></h4>
+          <ul>
+            <li><code>amp</code>: ties <strong><code>8.00%</code> (40/500)</strong>, exp <code>79.77%</code>, strict <code>76.60%</code>, <code>17.05 s</code>, <code>bf16</code>, TF32 on</li>
+            <li><code>fp32</code>: ties <strong><code>4.40%</code> (22/500)</strong>, exp <code>79.97%</code>, strict <code>78.20%</code>, <code>138.62 s</code>, <code>fp32</code>, TF32 off</li>
+            <li>Flips: <strong><code>8 W&rarr;R</code></strong>, <strong><code>0 R&rarr;W</code></strong>, 383 both right, 109 both wrong</li>
+            <li><code>|fp32 &minus; amp|</code>: mean <code>0.018077</code>, p99 <code>0.060467</code>, max <code>0.264935</code></li>
+          </ul>
+        </div>
+        <div class="mini-card">
+          <h4>Duplicate Images &amp; AMP Repro (<code>P1-D</code>) <span class="badge green">PASSED</span></h4>
+          <ul>
+            <li>Unique <code>128&times;320</code> images: <strong><code>4,978 / 5,112</code></strong> (<code>255</code> = <code>4.99%</code> share an image)</li>
+            <li>Identical pairs: <code>160</code> (<code>76</code> same-song + <code>84</code> diff-song)</li>
+            <li>500q <code>fp32</code> ties: <strong><code>22 / 22</code> all identical images</strong> (<code>0</code> unexplained)</li>
+            <li>Full <code>amp</code> repro: <strong><code>83.12%</code> (<code>0.831182</code>, +0.00 pp)</strong>, tie <code>6.24%</code>, <code>165.24 s</code></li>
+          </ul>
+        </div>
+        <div class="mini-card">
+          <h4>Full <code>fp32</code> E1 &amp; Raw Matrix (<code>P1-E, F</code>) <span class="badge green">4/4 checks</span></h4>
+          <ul>
+            <li><code>eval_ranking_fp32.json</code>: seeded <code>all=83.31%</code> (+0.20 pp), <code>PairAcc=99.68%</code>, <code>AUC=0.999896</code>, tie <strong><code>4.38%</code> (&minus;1.86 pp)</strong>, <code>1,411.28 s</code></li>
+            <li><code>e1_fp32_scores.npy</code> (<code>99.69 MB</code>) + <code>e1_fp32_rows.csv</code> (<code>266.2 KB</code>), <code>1,450.4 s</code></li>
+            <li>All finite, exact diagonal alignment, expected top-1 = <strong><code>83.26%</code></strong>, tie <code>224/5,112</code> (<code>4.38%</code>)</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>7.2 Forest Plot — Token Versions A–E vs. CNN <code>fp32</code> (95% Song-Bootstrap CIs, 2,000 Resamples)</h3>
+      <figure class="diagram">
+        <svg viewBox="0 0 1080 256" role="img" aria-label="Forest plot comparing CNN fp32 against Edit Distance token versions A through E">
+          <!-- X axis: 78% at x=250, 100% at x=822 (26px per %) -->
+          <line x1="250" y1="36" x2="250" y2="232" stroke="var(--border)" />
+          <line x1="250" y1="232" x2="822" y2="232" stroke="var(--border)" />
+          <!-- Reference lines: 83.26% CNN, 90% threshold -->
+          <line x1="386.8" y1="36" x2="386.8" y2="232" stroke="var(--accent)" stroke-width="1.4" stroke-dasharray="4 3" />
+          <text x="386.8" y="28" text-anchor="middle" class="svg-muted" style="fill:var(--accent); font-weight:700;">CNN fp32 (83.26%)</text>
+          <line x1="562" y1="36" x2="562" y2="232" stroke="var(--amber)" stroke-width="1.4" stroke-dasharray="5 3" />
+          <text x="562" y="28" text-anchor="middle" class="svg-muted" style="fill:var(--amber); font-weight:700;">90% Ver-B Rule</text>
+          <!-- Grid ticks -->
+          <line x1="302" y1="36" x2="302" y2="232" class="svg-grid" /><text x="302" y="248" text-anchor="middle" class="svg-muted">80%</text>
+          <line x1="432" y1="36" x2="432" y2="232" class="svg-grid" /><text x="432" y="248" text-anchor="middle" class="svg-muted">85%</text>
+          <line x1="562" y1="36" x2="562" y2="232" class="svg-grid" /><text x="562" y="248" text-anchor="middle" class="svg-muted">90%</text>
+          <line x1="692" y1="36" x2="692" y2="232" class="svg-grid" /><text x="692" y="248" text-anchor="middle" class="svg-muted">95%</text>
+          <line x1="822" y1="36" x2="822" y2="232" class="svg-grid" /><text x="822" y="248" text-anchor="middle" class="svg-muted">100%</text>
+          <text x="945" y="28" text-anchor="middle" class="svg-muted" style="font-weight:700;">Gap vs CNN [95% CI] | Tie</text>
+
+          <!-- CNN: 83.26 [81.31, 85.18] -->
+          <text x="240" y="60" text-anchor="end" class="svg-label" style="fill:var(--accent);">CNN (exact fp32, exp)</text>
+          <line x1="336.1" y1="56" x2="436.7" y2="56" stroke="var(--accent)" stroke-width="3" />
+          <circle cx="386.8" cy="56" r="5" fill="var(--accent)" />
+          <text x="945" y="60" text-anchor="middle" class="svg-mono">reference | tie 4.38%</text>
+
+          <!-- A_round_001: 97.10 [96.00, 97.80] gap +13.70 [+11.95, +15.44] -->
+          <text x="240" y="92" text-anchor="end" class="svg-label">A_round_001 (0.01q)</text>
+          <line x1="718.0" y1="88" x2="764.8" y2="88" stroke="var(--green)" stroke-width="3" />
+          <circle cx="746.6" cy="88" r="5" fill="var(--green)" />
+          <text x="945" y="92" text-anchor="middle" class="svg-mono">+13.70 [+11.95, +15.44] | 3.19%</text>
+
+          <!-- B_round_01: 96.73 [95.65, 97.52] gap +13.39 [+11.68, +15.13] -->
+          <text x="240" y="124" text-anchor="end" class="svg-label">B_round_01 (0.1q rnd)</text>
+          <line x1="708.9" y1="120" x2="757.5" y2="120" stroke="var(--green)" stroke-width="3" />
+          <circle cx="737.0" cy="120" r="5" fill="var(--green)" />
+          <text x="945" y="124" text-anchor="middle" class="svg-mono">+13.39 [+11.68, +15.13] | 3.72%</text>
+
+          <!-- C_cnn_grid_01: 96.19 [94.99, 97.00] gap +12.79 [+11.12, +14.46] -->
+          <text x="240" y="156" text-anchor="end" class="svg-label">C_cnn_grid_01 (pixel)</text>
+          <line x1="691.7" y1="152" x2="744.0" y2="152" stroke="var(--indigo)" stroke-width="3" />
+          <circle cx="722.9" cy="152" r="5" fill="var(--indigo)" />
+          <text x="945" y="156" text-anchor="middle" class="svg-mono">+12.79 [+11.12, +14.46] | 4.03%</text>
+
+          <!-- D_pitch_only: 93.35 [91.62, 94.50] gap +9.92 [+8.36, +11.49] -->
+          <text x="240" y="188" text-anchor="end" class="svg-label">D_pitch_only (w/ rests)</text>
+          <line x1="604.1" y1="184" x2="679.0" y2="184" stroke="var(--purple)" stroke-width="3" />
+          <circle cx="649.1" cy="184" r="5" fill="var(--purple)" />
+          <text x="945" y="188" text-anchor="middle" class="svg-mono">+9.92 [ +8.36, +11.49] | 7.51%</text>
+
+          <!-- E_pitch_only_no_rests: 89.40 [87.71, 91.04] gap +6.22 [+4.85, +7.59] -->
+          <text x="240" y="220" text-anchor="end" class="svg-label">E_pitch_only_no_rests</text>
+          <line x1="502.5" y1="216" x2="589.0" y2="216" stroke="var(--amber)" stroke-width="3" />
+          <circle cx="546.4" cy="216" r="5" fill="var(--amber)" />
+          <text x="945" y="220" text-anchor="middle" class="svg-mono">+6.22 [ +4.85,  +7.59] | 12.52%</text>
+        </svg>
+        <figcaption><strong>Verdict (rule fixed in advance on Version B):</strong> <code>96.73% &ge; 90%</code> &rarr; &ldquo;the lead doesn&rsquo;t depend on fine timing.&rdquo; Dots show reported <code>top1_all</code> (seeded for A–E); CIs &amp; gaps are computed on expected top-1 (Cell <code>P1-P</code> aligns both columns).</figcaption>
+      </figure>
+
+      <div class="callout good" style="margin-top:0.85rem;">
+        <strong>Version E Collapse Stats (<code>rest_check_version_e.json</code>):</strong> <code>empty_orig=0</code>, <code>empty_plag=0</code>, <code>unique_orig=4,835</code>, <code>dup_orig_groups=244</code> (<code>277</code> excess), <code>identical_orig_pairs=354</code> (<code>229</code> same-song / <code>125</code> diff-song), and <strong><code>orig_eq_plag_after_rest_removal = 1,182</code> (23.1%)</strong>. N-gram baselines drop sharply without rests (<code>sum_common 71.65%</code>, <code>tversky 81.16%</code>, <code>ukkonen 85.80%</code>).
+      </div>
+
+      <h3>7.3 Cross-Split Train&harr;Test Duplicates &amp; Unrounded Clean Pools (<code>P1-J..P1-M</code>)</h3>
+      <figure class="diagram">
+        <svg viewBox="0 0 1080 120" role="img" aria-label="Cross-split duplicate breakdown of 5,112 test windows">
+          <text x="12" y="20" class="svg-title">5,112 Test Windows Matched vs. 41,132 Training Originals (Fixed Cutoffs: exact=1.0, near&ge;0.9)</text>
+          <!-- Bar 1: Version B (width 860 from x=190) -->
+          <text x="180" y="54" text-anchor="end" class="svg-label">Version B (0.1q)</text>
+          <rect x="190" y="39" width="131" height="22" rx="3" fill="var(--rose)" />
+          <rect x="322" y="39" width="11" height="22" fill="var(--amber)" />
+          <rect x="334" y="39" width="716" height="22" rx="3" fill="var(--green)" />
+          <text x="255" y="54" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">exact 777 (15.2%)</text>
+          <text x="692" y="54" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">neither 4,267 (83.5%) &bull; near 68 (1.3%)</text>
+
+          <!-- Bar 2: Pitch intervals (>=8 notes) -->
+          <text x="180" y="88" text-anchor="end" class="svg-label">Pitch Intervals (&ge;8n)</text>
+          <rect x="190" y="73" width="152" height="22" rx="3" fill="var(--rose)" />
+          <rect x="343" y="73" width="10" height="22" fill="var(--amber)" />
+          <rect x="354" y="73" width="658" height="22" rx="3" fill="var(--green)" />
+          <rect x="1013" y="73" width="37" height="22" rx="3" fill="var(--muted)" />
+          <text x="266" y="88" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">exact 905 (17.7%)</text>
+          <text x="683" y="88" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">neither 3,920 (76.7%) &bull; near 60 (1.2%)</text>
+          <text x="1031" y="88" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">227</text>
+
+          <text x="190" y="112" class="svg-muted">Union flagged (exact/near in EITHER measure): <strong style="color:var(--text);">999 / 5,112 (19.54%)</strong> removed &rarr; <strong style="color:var(--text);">4,113 kept</strong> (278 songs). Grey bar = 227 excluded (&lt;8 pitched notes).</text>
+        </svg>
+      </figure>
+
+      <div class="table-wrap" style="margin-top:0.8rem;">
+        <table>
+          <thead>
+            <tr>
+              <th>Pool (Scored Separately via <code>np.ix_</code>)</th>
+              <th class="num">Kept Win</th>
+              <th class="num">Removed</th>
+              <th class="num">Songs</th>
+              <th class="num">ED-A Expected (tie)</th>
+              <th class="num">CNN Expected (tie)</th>
+              <th class="num">Gap Unrounded (pp)</th>
+              <th class="num">Gap 95% CI</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>full_pool_reference</code></td>
+              <td class="num">5,112</td><td class="num">0</td><td class="num">327</td>
+              <td class="num"><code>0.9695552947</code> (3.19%)</td>
+              <td class="num"><code>0.8325788062</code> (4.38%)</td>
+              <td class="num"><code>+13.697649</code> (+13.70)</td>
+              <td class="num">[+11.95, +15.44]</td>
+            </tr>
+            <tr>
+              <td><code>version_b_clean</code></td>
+              <td class="num">4,267</td><td class="num">845</td><td class="num">283</td>
+              <td class="num"><code>0.9742012343</code> (2.04%)</td>
+              <td class="num"><code>0.8453580635</code> (3.54%)</td>
+              <td class="num"><code>+12.884317</code> (+12.88)</td>
+              <td class="num">[+11.11, +14.78]</td>
+            </tr>
+            <tr>
+              <td><code>pitch_interval_clean</code></td>
+              <td class="num">4,147</td><td class="num">965</td><td class="num">296</td>
+              <td class="num"><code>0.9725986657</code> (2.27%)</td>
+              <td class="num"><code>0.8437769127</code> (3.67%)</td>
+              <td class="num"><code>+12.882175</code> (+12.88)</td>
+              <td class="num">[+11.05, +14.76]</td>
+            </tr>
+            <tr>
+              <td><strong><code>union_clean</code></strong></td>
+              <td class="num"><strong>4,113</strong></td><td class="num"><strong>999</strong></td><td class="num"><strong>278</strong></td>
+              <td class="num"><code>0.9734784018</code> (2.14%)</td>
+              <td class="num"><code>0.8446736827</code> (3.65%)</td>
+              <td class="num hl-good"><code>+12.880472</code> (+12.88)</td>
+              <td class="num">[+11.16, +14.72]</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="dim" style="font-size:0.81rem; margin-top:0.45rem;">Verified in Cell <code>P1-M</code>: <code>gap_pt &minus; (ed_pt &minus; cnn_pt) = +0.000e+00</code> on all 4 pools. The three matching <code>+12.88 pp</code> values are purely a <strong>2-decimal rounding coincidence</strong>. <strong>Manual Check 1 (10 distinct flagged songs, closed Dec 26):</strong> <code>8/10</code> clearly the same, <code>2</code> unsure (pairs #2 and #6 too short), <code>0</code> different (AI-assisted; ~first 10 items spot-checked by eye; pairs #8–#10 differ only by tiny timings/extra notes).</p>
+
+      <h3 id="phase1-closeout">7.4 Hand-Check Queries (<code>P1-N &rarr; P1-O</code>, Closed Dec 26) &amp; Silent Fallback Code Path</h3>
+      <p class="dim" style="font-size:0.86rem;">All 3 counts verified by hand with AI help and answers already known (not blind): <code>3/5</code> (2 of 3 removed items were rests), <code>1/7</code> (labeled <code>switch</code>, actually silent <code>remove(1)</code>), and <code>8/4</code> (wrong song wins only on 7 shared silent bars). Click to reveal exact <code>P1-O</code> scores.</p>
+
+      <div class="grid-3">
+        <!-- Query 1 -->
+        <div class="mini-card">
+          <h4>Query 1: <code>remove</code> (k=3) <span class="badge blue">w25512</span></h4>
+          <p class="dim">vs wrong <code>w9062</code> &bull; song <code>f3bd5533...</code></p>
+          <p style="margin-top:0.4rem;"><strong>Copy (len 10):</strong></p>
+          <div class="token-row">
+            <span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,3</span><span class="tok rest">-1,.01</span><span class="tok note">70,2.98</span><span class="tok rest">-1,.02</span><span class="tok note">65,.99</span>
+          </div>
+          <p><strong>Orig (len 13):</strong></p>
+          <div class="token-row">
+            <span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,3</span><span class="tok note">65,.99</span><span class="tok rest">-1,.01</span><span class="tok note">70,2.98</span><span class="tok rest">-1,.02</span><span class="tok note">65,.99</span><span class="tok rest">-1,.01</span>
+          </div>
+          <p><strong>Wrong (len 8):</strong></p>
+          <div class="token-row">
+            <span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok note">58,4</span><span class="tok note">70,4</span>
+          </div>
+          <button class="reveal-btn" type="button" data-target="ans1">Reveal P1-O Answer Key</button>
+          <div id="ans1" class="answer-box" hidden>
+            vs TRUE ORIG : dist= 3 | max_len=13 | sim=0.769231<br/>
+            vs WRONG CAND: dist= 5 | max_len=10 | sim=0.500000<br/>
+            Margin = +0.269231 &rarr; <strong>ED RIGHT</strong>
+          </div>
+        </div>
+
+        <!-- Query 2 -->
+        <div class="mini-card" style="border-color:color-mix(in srgb, var(--rose) 50%, var(--border));">
+          <h4>Query 2: <code>switch</code> (k=4) <span class="badge rose">BUG w18517</span></h4>
+          <p class="dim">vs wrong <code>w46558</code> &bull; song <code>51af2472...</code></p>
+          <p style="margin-top:0.4rem;"><strong>Copy (len 10 — 1 deleted!):</strong></p>
+          <div class="token-row">
+            <span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,.03</span><span class="tok same-pitch">67,3.98</span><span class="tok same-pitch">67,4</span><span class="tok same-pitch">67,3.14</span><span class="tok rest">-1,.81</span><span class="tok same-pitch">67,.05</span>
+          </div>
+          <p><strong>Orig (len 11 — all pitch 67!):</strong></p>
+          <div class="token-row">
+            <span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,.03</span><span class="tok same-pitch">67,3.98</span><span class="tok same-pitch">67,4</span><span class="tok same-pitch">67,4</span><span class="tok same-pitch">67,3.14</span><span class="tok rest">-1,.81</span><span class="tok same-pitch">67,.05</span>
+          </div>
+          <p><strong>Wrong (len 12):</strong></p>
+          <div class="token-row">
+            <span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,3.97</span><span class="tok rest">-1,.03</span><span class="tok note">60,3.67</span><span class="tok rest">-1,.33</span><span class="tok note">69,3.02</span><span class="tok note">69,.9</span><span class="tok rest">-1,.08</span>
+          </div>
+          <button class="reveal-btn" type="button" data-target="ans2">Reveal P1-O Answer Key</button>
+          <div id="ans2" class="answer-box" hidden>
+            vs TRUE ORIG : dist= 1 | max_len=11 | sim=0.909091<br/>
+            vs WRONG CAND: dist= 7 | max_len=12 | sim=0.416667<br/>
+            Margin = +0.492424 &rarr; <strong>ED RIGHT</strong> (actually a silent <code>remove(1)</code>!)
+          </div>
+        </div>
+
+        <!-- Query 3 -->
+        <div class="mini-card">
+          <h4>Query 3: <code>transfer</code> (k=4) <span class="badge amber">w30478</span></h4>
+          <p class="dim">vs wrong <code>w29280</code> &bull; song <code>40646e5a...</code></p>
+          <p style="margin-top:0.4rem;"><strong>Copy (len 11):</strong></p>
+          <div class="token-row">
+            <span class="tok note">65,.25</span><span class="tok note">67,.25</span><span class="tok note">65,2.5</span><span class="tok rest">-1,1</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span>
+          </div>
+          <p><strong>Orig (len 11):</strong></p>
+          <div class="token-row">
+            <span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok note">65,.25</span><span class="tok note">67,.25</span><span class="tok note">65,2.5</span><span class="tok rest">-1,1</span>
+          </div>
+          <p><strong>Wrong (len 10):</strong></p>
+          <div class="token-row">
+            <span class="tok note">63,1</span><span class="tok note">63,.5</span><span class="tok rest">-1,2.5</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span><span class="tok rest">-1,4</span>
+          </div>
+          <button class="reveal-btn" type="button" data-target="ans3">Reveal P1-O Answer Key</button>
+          <div id="ans3" class="answer-box" hidden>
+            vs TRUE ORIG : dist= 8 | max_len=11 | sim=0.272727<br/>
+            vs WRONG CAND: dist= 4 | max_len=11 | sim=0.636364<br/>
+            Margin = &minus;0.363636 &rarr; <strong>ED WRONG</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Code path SVG -->
+      <figure class="diagram" style="margin-top:0.95rem;">
+        <svg viewBox="0 0 1080 120" role="img" aria-label="Silent fallback bug in src/data/plagiarize.py">
+          <defs>
+            <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L9,5 L0,9 z" fill="var(--rose)" />
+            </marker>
+          </defs>
+          <g transform="translate(18,16)">
+            <rect width="265" height="86" rx="8" class="svg-card" />
+            <text x="132" y="21" text-anchor="middle" class="svg-label">3 Internal Fallback Triggers</text>
+            <text x="14" y="40" class="svg-mono">gen_switch (L176-177): &lt;2 pitches</text>
+            <text x="14" y="57" class="svg-mono">gen_reverse (L142-144): uniform</text>
+            <text x="14" y="74" class="svg-mono">gen_transfer (L222-223): 8 eq bars</text>
+          </g>
+          <g transform="translate(328,28)">
+            <rect width="205" height="62" rx="8" fill="color-mix(in srgb, var(--rose) 12%, var(--surface))" stroke="var(--rose)" stroke-width="1.5" />
+            <text x="102" y="25" text-anchor="middle" class="svg-label" style="fill:var(--rose);">return gen_remove(out, rng, 1)</text>
+            <text x="102" y="44" text-anchor="middle" class="svg-muted">deletes 1 element silently</text>
+          </g>
+          <g transform="translate(578,22)">
+            <rect width="250" height="74" rx="8" class="svg-card" />
+            <text x="125" y="22" text-anchor="middle" class="svg-label">apply_plagiarism_method (L296–303)</text>
+            <text x="125" y="41" text-anchor="middle" class="svg-mono">_elements_equal == False</text>
+            <text x="125" y="59" text-anchor="middle" class="svg-muted">skips alt_method &amp; label update</text>
+          </g>
+          <g transform="translate(872,22)">
+            <rect width="190" height="74" rx="8" fill="color-mix(in srgb, var(--amber) 12%, var(--surface))" stroke="var(--amber)" stroke-width="1.5" />
+            <text x="95" y="25" text-anchor="middle" class="svg-label" style="fill:var(--amber);">Mislabelled Row Saved</text>
+            <text x="95" y="43" text-anchor="middle" class="svg-mono">method = "switch" (etc.)</text>
+            <text x="95" y="60" text-anchor="middle" class="svg-muted">12/5,112 (0.23%) found</text>
+          </g>
+          <line x1="283" y1="59" x2="326" y2="59" stroke="var(--rose)" stroke-width="1.6" marker-end="url(#arr-r)" />
+          <line x1="533" y1="59" x2="576" y2="59" stroke="var(--rose)" stroke-width="1.6" marker-end="url(#arr-r)" />
+          <line x1="828" y1="59" x2="870" y2="59" stroke="var(--rose)" stroke-width="1.6" marker-end="url(#arr-r)" />
+        </svg>
+        <figcaption><strong>Cell <code>P1-P</code> Audit Results (complete, <code>158 lines / 13,576 B</code>):</strong> <code>12 / 5,112 (0.23%)</code> mismatched — <code>remove: 0/1,259</code>, <code>reverse: 0/1,319</code>, <code>switch: 10/1,283</code>, <code>transfer: 2/1,251</code>. Full pool: CNN <code>83.26%</code> / ED-A <code>96.96%</code> (<code>+13.70 pp</code>) &rarr; Clean subpool (<code>5,100</code>): CNN <code>83.26%</code> / ED-A <code>96.95%</code> (<code>+13.69 pp</code>) &bull; Clean queries only (<code>5,100</code>): CNN <code>83.26%</code> / ED-A <code>96.95%</code> (<code>+13.69 pp</code>) &bull; Mismatched only (<code>12</code>): CNN <code>83.33%</code> / ED-A <code>100.00%</code> (<code>+16.67 pp</code>). Separately, <code>apply_plagiarism_method</code> (L307–311) clips elements with <code>onset &ge; 32.0q</code>.</figcaption>
+      </figure>
+    </section>
+
+    <!-- Section F: Output File Inventory -->
+    <section id="artifacts" class="card">
+      <div class="sec-head">
+        <h2>8. Complete Output File &amp; Location Inventory</h2>
+        <span class="sec-tag">Filter by storage tier</span>
+      </div>
+      <div class="toolbar">
+        <div class="pills" id="fileFilters">
+          <button class="pill active" data-filefilter="all" type="button">All</button>
+          <button class="pill" data-filefilter="drive" type="button">Drive results/</button>
+          <button class="pill" data-filefilter="ckpt" type="button">Checkpoints</button>
+          <button class="pill" data-filefilter="phase0" type="button">Phase 0</button>
+          <button class="pill" data-filefilter="phase1" type="button">Phase 1</button>
+          <button class="pill" data-filefilter="local" type="button">Local Repo</button>
+        </div>
+        <input id="fileSearch" class="search-input" type="search" placeholder="Filter file path or creator..." aria-label="Filter files" />
+      </div>
+      <div class="table-wrap">
+        <table id="fileTable">
+          <thead>
+            <tr><th>Location / Path</th><th>File(s)</th><th>Produced By</th><th>Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr data-tier="ckpt"><td><code>Drive/checkpoints/e1_seed42/</code></td><td><code>best.pt</code> (+ periodic / <code>last.pt</code>)</td><td><code>mpds_repl_p1</code> [35]</td><td><code>E1</code> weights (<code>bf16</code>, <code>seed=42</code>)</td></tr>
+            <tr data-tier="ckpt"><td><code>Drive/checkpoints/e2_seed42/</code></td><td><code>best.pt</code> (+ periodic / <code>last.pt</code>)</td><td><code>mpds_repl_p1</code> [37]</td><td><code>E2</code> item-split weights (<code>seed=42</code>)</td></tr>
+            <tr data-tier="drive"><td><code>Drive/results/</code></td><td><code>bench_nvidia_a100-sxm4-40gb.json</code></td><td><code>M0</code> [7]</td><td>50-step A100 benchmark JSON</td></tr>
+            <tr data-tier="drive"><td><code>Drive/results/dry_run_e0/</code></td><td>9 files (<code>manifest.csv</code>, 3 parquets, PNG, JSONs, CSV)</td><td><code>E0</code> [28]</td><td>3-epoch dry-run verification</td></tr>
+            <tr data-tier="drive"><td><code>Drive/results/</code></td><td><code>manifest.csv</code>, <code>extracted_elements.parquet</code>, <code>windows.parquet</code>, <code>plagiarized_windows.parquet</code>, <code>pair_grid_16.png</code>, <code>splits.json</code></td><td><code>M1–M6</code> [33]</td><td>Full LMD-full dataset (<code>51,448</code> win)</td></tr>
+            <tr data-tier="drive"><td><code>Drive/results/</code></td><td><code>train_log_e1_seed42.csv</code>, <code>eval_e1_seed42.json</code>, <code>eval_e1_agg.json</code></td><td><code>E1/E3/E4</code> [35]</td><td>Legacy <code>amp</code> <code>f32</code>-logit eval</td></tr>
+            <tr data-tier="drive"><td><code>Drive/results/</code></td><td><code>splits_e2_item.json</code>, <code>train_log_e2_seed42.csv</code>, <code>eval_e2_seed42.json</code></td><td><code>E2</code> [37, 42]</td><td>Random item-split ablation</td></tr>
+            <tr data-tier="drive"><td><code>Drive/results/</code></td><td><code>eval_e6_baselines.json</code>, <code>eval_e6_severity.json</code></td><td><code>E6</code> [39]</td><td><code>0.01q</code> baselines &amp; <code>k=1..12</code></td></tr>
+            <tr data-tier="drive"><td><code>Drive/results/</code></td><td><code>eval_e5_k1.json</code>, <code>eval_e5_k2_4.json</code>, <code>eval_e5_k5_8.json</code></td><td><code>E5</code> [39]</td><td>Frozen <code>E1</code> severity sweep</td></tr>
+            <tr data-tier="drive"><td><code>Drive/results/</code></td><td><code>eval_e7_transpose.json</code></td><td><code>E7</code> [39]</td><td>Zero-shot <code>&plusmn;1..5</code> st</td></tr>
+            <tr data-tier="phase0"><td><code>Drive/results/phase0/</code></td><td><code>sample_ids.json</code>, <code>raw_midis/*.mid</code> (12 files)</td><td><code>phase0</code> [2, 4]</td><td>Fixed stratified sample</td></tr>
+            <tr data-tier="phase0"><td><code>Drive/results/phase0/stats/</code></td><td><code>01_notes_per_window.png</code> &hellip; <code>08_nearest_wrong_candidate_distance.png</code></td><td><code>phase0</code> [15]</td><td>8 Step-6 full-dataset charts</td></tr>
+            <tr data-tier="phase1"><td><code>Drive/results/phase1/</code></td><td><code>precision_check_500.json</code></td><td><code>P1-C</code> [46]</td><td>500q <code>amp</code> vs <code>fp32</code></td></tr>
+            <tr data-tier="phase1"><td><code>Drive/results/phase1/</code></td><td><code>image_duplicate_and_tie_check.json</code></td><td><code>P1-D</code> [48]</td><td><code>22/22</code> ties = identical images</td></tr>
+            <tr data-tier="phase1"><td><code>Drive/results/phase1/</code></td><td><code>eval_ranking_amp_repro.json</code></td><td><code>P1-D</code> [48]</td><td>Full <code>amp</code> repro (<code>83.12%</code>)</td></tr>
+            <tr data-tier="phase1"><td><code>Drive/results/phase1/</code></td><td><code>eval_ranking_fp32.json</code></td><td><code>P1-E</code> [49]</td><td>Full exact <code>fp32</code> E1 (<code>83.31%</code>)</td></tr>
+            <tr data-tier="phase1"><td><code>Drive/results/phase1/</code></td><td><code>e1_fp32_scores.npy</code> (<code>99.69 MB</code>), <code>e1_fp32_rows.csv</code> (<code>266.2 KB</code>)</td><td><code>P1-F</code> [52]</td><td>Raw <code>5,112&times;5,112</code> <code>float32</code> matrix</td></tr>
+            <tr data-tier="phase1"><td><code>Drive/results/phase1/</code></td><td><code>baseline_timing_parity.json</code></td><td><code>P1-I</code> [56]</td><td>Versions A–D + song bootstrap</td></tr>
+            <tr data-tier="phase1"><td><code>Drive/results/phase1/</code></td><td><code>rest_check_version_e.json</code></td><td><code>P1-L</code> [60]</td><td>Version E (no rests) + collapse</td></tr>
+            <tr data-tier="phase1"><td><code>Drive/results/phase1/</code></td><td><code>cross_split_duplicates.json</code></td><td><code>P1-L</code> [60]</td><td>Train&harr;test overlap &amp; clean pools</td></tr>
+            <tr data-tier="phase1"><td><code>Drive/results/phase1/</code></td><td><code>flagged_10_distinct_songs.json</code></td><td><code>P1-M</code> [62]</td><td>10 distinct songs, full tokens</td></tr>
+            <tr data-tier="phase1"><td><code>Drive/results/phase1/</code></td><td><code>phase1_summary.md</code> (<code>158 L</code>, <code>13,576 B</code>) <span class="badge green">Saved</span></td><td><code>P1-P</code> [65]</td><td>Expected headline + edit-label audit</td></tr>
+            <tr data-tier="local"><td><code>MPD-S/docs/</code></td><td><code>decision_log.md</code>, <code>phase0_notes.md</code>, <code>phase0_guide.html</code>, <code>experiment_log_complete.md</code>, <code>experiment_log_complete.html</code>, <code>specs/</code>, <code>roadmap/</code></td><td>Local</td><td>Documentation &amp; visual guides</td></tr>
+            <tr data-tier="local"><td><code>MPD-S/results/</code></td><td><code>replication_report.html</code>, <code>report_analysis.md</code>, <code>analysis_response.md</code>, <code>*.pdf</code></td><td>Local</td><td>Narrative synthesis &amp; critiques</td></tr>
+            <tr data-tier="local"><td><code>MPD-S/notebooks/</code></td><td><code>mpds_replication_and_phase1.ipynb</code> (67), <code>phase0_explore.ipynb</code> (18), <code>phase0_explore.html</code>, <code>sync_to_drive.ipynb</code>, <code>embedding_benchmark_*.ipynb</code></td><td>Local</td><td>Colab notebooks &amp; exports</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section G: Limits, Closeout & Unrun -->
+    <section id="limits" class="card">
+      <div class="sec-head">
+        <h2>9. Known Limits, Phase 1 Closeout &amp; Unrun Experiments</h2>
+        <span class="sec-tag">Transparency Checklist</span>
+      </div>
+      <div class="grid-3">
+        <div class="mini-card">
+          <h4>Known Limits (6) <span class="badge rose">Important</span></h4>
+          <ul>
+            <li><strong>Single seed (<code>seed=42</code>):</strong> CIs capture test-song variance only, not retraining variance.</li>
+            <li><strong><code>bf16</code> training:</strong> Eval fixed to exact <code>fp32</code>; weights remain <code>bf16</code>-trained.</li>
+            <li><strong><code>transfer</code> ignores <code>k</code>:</strong> Flat median ED <code>12/12/12/12</code> in Phase 0 <code>V5.7</code>.</li>
+            <li><strong>Cross-split overlap (~1 in 5):</strong> <code>999/5,112</code> (<code>19.54%</code>) match train (<code>exact</code>/<code>near</code>); gap stays <code>+12.88 pp</code>.</li>
+            <li><strong>Odd-meter extraction loss:</strong> Song 8 (<code>d5238983e5</code>) matched <code>44/123</code> (<code>35.8%</code>).</li>
+            <li><strong>Silent edit-label mismatches:</strong> <code>12/5,112</code> (<code>0.23%</code>): <code>switch 10/1,283</code>, <code>transfer 2/1,251</code>, <code>remove 0/1,259</code>, <code>reverse 0/1,319</code> (gap moves <code>+13.70 &rarr; +13.69 pp</code>).</li>
+          </ul>
+        </div>
+        <div class="mini-card">
+          <h4>Phase 1 Status <span class="badge green">CLOSED</span></h4>
+          <ul>
+            <li><strong>Closed Dec 26, 2026:</strong> ED <code>96.96%</code> vs CNN <code>83.26%</code>, gap <code>+13.70 pp</code> (95% CI <code>12.0–15.4 pp</code>); holds across A–E &amp; clean pools.</li>
+            <li><strong>Check 1 (10 dup songs):</strong> <code>8/10</code> same, <code>2</code> unsure, <code>0</code> diff (AI-assisted).</li>
+            <li><strong>Check 2 (3 hand counts):</strong> all 3 match (<code>3/5, 1/7, 8/4</code>; AI-assisted, not blind).</li>
+            <li><strong>Open for Phase 2:</strong> 1 CNN seed (<code>42</code>) &amp; <code>bf16</code> training.</li>
+          </ul>
+        </div>
+        <div class="mini-card">
+          <h4>Explicitly Not Run (5) <span class="badge">Deferred</span></h4>
+          <ul>
+            <li>Multi-seed <code>E1</code> / <code>E2</code> runs (seeds <code>43</code>, <code>44</code>)</li>
+            <li>Exact-<code>fp32</code> reruns of <code>E2</code>, <code>E5</code>, <code>E7</code></li>
+            <li><code>E5</code> CNN evaluation at <code>k = 9..12</code></li>
+            <li>Transposition-augmented retraining (<code>enable_transpose=true</code>)</li>
+            <li><code>M3</code> retraining on <code>0.1</code>-beat deduplicated windows</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      MPD-S Replication &bull; Generated from verified notebook outputs &amp; docs &bull; Companion Markdown: <code>docs/experiment_log_complete.md</code> &bull; Offline self-contained HTML (zero external dependencies)
+    </footer>
+  </main>
+
+  <script>
+    // Theme toggle persisted in localStorage
+    (function () {
+      const KEY = "mpds-exp-log-color-scheme";
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      const btn = document.getElementById("themeToggle");
+      const icon = document.getElementById("themeIcon");
+      const label = document.getElementById("themeText");
+
+      function isDarkNow() {
+        if (meta.content === "dark") return true;
+        if (meta.content === "light") return false;
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      }
+
+      function syncBtn() {
+        const dark = isDarkNow();
+        icon.textContent = dark ? "☀" : "☾";
+        label.textContent = dark ? "Light" : "Dark";
+      }
+
+      btn.addEventListener("click", () => {
+        const next = isDarkNow() ? "light" : "dark";
+        meta.content = next;
+        try { localStorage.setItem(KEY, next); } catch (_) {}
+        syncBtn();
+      });
+
+      syncBtn();
+    })();
+
+    // Experiment table filter + search
+    (function () {
+      const pills = Array.from(document.querySelectorAll("#expFilters .pill"));
+      const search = document.getElementById("expSearch");
+      const rows = Array.from(document.querySelectorAll("#expTable tbody tr"));
+      let active = "all";
+
+      function apply() {
+        const q = (search.value || "").trim().toLowerCase();
+        rows.forEach((tr) => {
+          const cats = (tr.dataset.cat || "").split(/\s+/);
+          const catOk = active === "all" || cats.includes(active);
+          const textOk = !q || tr.textContent.toLowerCase().includes(q);
+          tr.hidden = !(catOk && textOk);
+        });
+      }
+
+      pills.forEach((p) => {
+        p.addEventListener("click", () => {
+          pills.forEach((x) => x.classList.remove("active"));
+          p.classList.add("active");
+          active = p.dataset.filter;
+          apply();
+        });
+      });
+      search.addEventListener("input", apply);
+    })();
+
+    // File inventory filter + search
+    (function () {
+      const pills = Array.from(document.querySelectorAll("#fileFilters .pill"));
+      const search = document.getElementById("fileSearch");
+      const rows = Array.from(document.querySelectorAll("#fileTable tbody tr"));
+      let active = "all";
+
+      function apply() {
+        const q = (search.value || "").trim().toLowerCase();
+        rows.forEach((tr) => {
+          const tier = tr.dataset.tier || "";
+          const tierOk = active === "all" || tier === active;
+          const textOk = !q || tr.textContent.toLowerCase().includes(q);
+          tr.hidden = !(tierOk && textOk);
+        });
+      }
+
+      pills.forEach((p) => {
+        p.addEventListener("click", () => {
+          pills.forEach((x) => x.classList.remove("active"));
+          p.classList.add("active");
+          active = p.dataset.filefilter;
+          apply();
+        });
+      });
+      search.addEventListener("input", apply);
+    })();
+
+    // Blind hand-check answer reveal toggles
+    (function () {
+      document.querySelectorAll(".reveal-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const box = document.getElementById(btn.dataset.target);
+          if (!box) return;
+          const show = box.hidden;
+          box.hidden = !show;
+          btn.textContent = show ? "Hide Answer Key" : "Reveal P1-O Answer Key";
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

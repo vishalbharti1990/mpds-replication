@@ -88,6 +88,7 @@ training:
 evaluation:
   pool_sizes: [10, 100, 1000, "all"]  # D18
   threshold: 0.5
+  eval_precision: "fp32"              # "fp32" (exact float32, TF32 off) | "amp" (legacy bf16/fp16)
 
 # --- M10: Baselines ---
 baselines:

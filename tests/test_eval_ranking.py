@@ -17,9 +17,12 @@ from src.data.plagiarize import apply_plagiarism_method
 from src.eval_ranking import (
     aggregate_seed_metrics,
     compute_head_similarity_matrix,
+    compute_tie_rate,
     evaluate_model_ranking,
+    evaluate_pair_classification,
     evaluate_ranking_from_score_matrix,
     extract_branch_features,
+    resolve_eval_precision,
 )
 from src.model import MPDSiameseCNN, load_config
 
@@ -96,11 +99,13 @@ def test_untrained_model_scores_approx_inverse_pool_size(config: dict) -> None:
     profile = resolve_device_profile(cfg)
     device = torch.device("cuda:0")
 
-    # 1. Verify branch embedding caching produces (N, 98560) fp16/bf16 tensor
+    # 1. Verify legacy amp branch embedding caching produces (N, 98560) fp16/bf16 tensor
     seed_everything(0)
     probe_model = MPDSiameseCNN(cfg).to(device)
     orig_elems = [[dict(e) for e in elems] for elems in test_df["orig_elements"].tolist()]
-    f_orig = extract_branch_features(probe_model, orig_elems, cfg, profile, device)
+    f_orig = extract_branch_features(
+        probe_model, orig_elems, cfg, profile, device, eval_precision="amp"
+    )
     expected_dtype = torch.float16 if profile.precision == "fp16" else torch.bfloat16
     assert f_orig.shape == (40, int(cfg["model"]["flatten_dim"]))
     assert f_orig.dtype == expected_dtype
@@ -173,6 +178,7 @@ def test_high_logit_ranking_avoids_bf16_sigmoid_ties() -> None:
         profile=profile,
         device=torch.device("cpu"),
         head_batch_size=16,
+        eval_precision="amp",
     )
     assert mat[0, 0] > mat[0, 1]
     res = evaluate_ranking_from_score_matrix(
@@ -182,4 +188,232 @@ def test_high_logit_ranking_avoids_bf16_sigmoid_ties() -> None:
         seed=42,
     )
     assert res["ranking_accuracy_by_pool"]["all"] == pytest.approx(1.0)
+
+
+def _make_toy_model_and_cfg(config: dict) -> tuple[MPDSiameseCNN, dict]:
+    """Build a tiny MPDSiameseCNN for fast CPU-only precision unit tests."""
+    cfg = copy.deepcopy(config)
+    cfg["rendering"]["height"] = 16
+    cfg["rendering"]["width"] = 32
+    cfg["rendering"]["time_scale"] = 1.0
+    cfg["model"]["conv_channels"] = [2, 4, 4, 4, 4]
+    cfg["model"]["conv_strides"] = [1, 1, 1, 1, 1]
+    cfg["model"]["conv_padding"] = 0
+    # 5 conv layers k=3, s=1, p=0 subtract 10 from H and W: (16-10)*(32-10)*4 = 6*22*4 = 528
+    cfg["model"]["flatten_dim"] = 528
+    cfg["model"]["fc_dims"] = [16, 8, 1]
+    seed_everything(7)
+    model = MPDSiameseCNN(cfg).eval()
+    return model, cfg
+
+
+def _make_toy_df(n: int = 6) -> pd.DataFrame:
+    methods = ["remove", "reverse", "switch", "transfer"]
+    rows = []
+    for i in range(n):
+        orig = [{"onset": float(k * 4), "duration": 2.0, "pitch": (i + k) % 14} for k in range(4)]
+        plag = [{"onset": float(k * 4), "duration": 2.0, "pitch": (i + k + 1) % 14} for k in range(4)]
+        rows.append(
+            {
+                "window_id": i,
+                "song_id": f"toy_song_{i}",
+                "start_bar": 0,
+                "orig_elements": orig,
+                "plag_elements": plag,
+                "method": methods[i % 4],
+                "k": 1,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def _mock_bf16_profile() -> RuntimeProfile:
+    return RuntimeProfile(
+        profile_name="a100",
+        gpu_name="MockA100",
+        compute_capability=(8, 0),
+        precision="bf16",
+        use_grad_scaler=False,
+        allow_tf32=True,
+    )
+
+
+def test_fp32_mode_features_and_raw_logits_are_float32_before_cast(
+    config: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify fp32 mode keeps features and raw head logits float32 BEFORE any conversion."""
+    model, cfg = _make_toy_model_and_cfg(config)
+    df = _make_toy_df(6)
+    profile = _mock_bf16_profile()
+    device = torch.device("cpu")
+
+    seen_branch_in: list[torch.dtype] = []
+    seen_branch_out: list[torch.dtype] = []
+    seen_head_in: list[tuple[torch.dtype, torch.dtype]] = []
+    seen_head_out: list[torch.dtype] = []
+    seen_autocast: list[tuple[torch.dtype, bool]] = []
+
+    orig_branch = model.forward_branch
+    orig_head = model.forward_head
+    orig_autocast = torch.amp.autocast
+
+    def spy_branch(x: torch.Tensor) -> torch.Tensor:
+        seen_branch_in.append(x.dtype)
+        out = orig_branch(x)
+        seen_branch_out.append(out.dtype)
+        return out
+
+    def spy_head(fa: torch.Tensor, fb: torch.Tensor) -> torch.Tensor:
+        seen_head_in.append((fa.dtype, fb.dtype))
+        out = orig_head(fa, fb)
+        seen_head_out.append(out.dtype)
+        return out
+
+    def spy_autocast(device_type: str, dtype: Any = None, enabled: bool = True, **kw: Any) -> Any:
+        seen_autocast.append((dtype, enabled))
+        return orig_autocast(device_type, dtype=dtype, enabled=enabled, **kw)
+
+    monkeypatch.setattr(model, "forward_branch", spy_branch)
+    monkeypatch.setattr(model, "forward_head", spy_head)
+    monkeypatch.setattr(torch.amp, "autocast", spy_autocast)
+
+    orig_elems = [list(e) for e in df["orig_elements"].tolist()]
+    plag_elems = [list(e) for e in df["plag_elements"].tolist()]
+    assert resolve_eval_precision(cfg) == "fp32"
+
+    f_orig = extract_branch_features(model, orig_elems, cfg, profile, device, batch_size=3)
+    f_plag = extract_branch_features(model, plag_elems, cfg, profile, device, batch_size=3)
+    assert f_orig.dtype == torch.float32
+    assert f_plag.dtype == torch.float32
+
+    mat = compute_head_similarity_matrix(model, f_plag, f_orig, profile, device, head_batch_size=8)
+    assert mat.dtype == np.float32
+
+    _ = evaluate_pair_classification(model, f_plag, f_orig, df, cfg, profile, device, head_batch_size=8)
+
+    assert all(dt == torch.float32 for dt in seen_branch_in)
+    assert all(dt == torch.float32 for dt in seen_branch_out)
+    assert all(a == torch.float32 and b == torch.float32 for a, b in seen_head_in)
+    assert all(dt == torch.float32 for dt in seen_head_out)
+    assert seen_autocast and all(enabled is False for _, enabled in seen_autocast)
+
+
+def test_fp32_mode_matches_plain_float32_forward(config: dict) -> None:
+    """Verify fp32-mode scores match a plain direct float32 model forward pass."""
+    from src.data.render import render_from_config
+
+    model, cfg = _make_toy_model_and_cfg(config)
+    df = _make_toy_df(5)
+    profile = _mock_bf16_profile()
+    device = torch.device("cpu")
+
+    orig_elems = [list(e) for e in df["orig_elements"].tolist()]
+    plag_elems = [list(e) for e in df["plag_elements"].tolist()]
+
+    f_orig = extract_branch_features(model, orig_elems, cfg, profile, device, eval_precision="fp32")
+    f_plag = extract_branch_features(model, plag_elems, cfg, profile, device, eval_precision="fp32")
+    mat = compute_head_similarity_matrix(
+        model, f_plag, f_orig, profile, device, head_batch_size=7, eval_precision="fp32"
+    )
+
+    with torch.no_grad():
+        ref = np.zeros((5, 5), dtype=np.float32)
+        for i in range(5):
+            img_p = torch.from_numpy(render_from_config(plag_elems[i], cfg)).unsqueeze(0).unsqueeze(0).float() / 255.0
+            for j in range(5):
+                img_o = torch.from_numpy(render_from_config(orig_elems[j], cfg)).unsqueeze(0).unsqueeze(0).float() / 255.0
+                ref[i, j] = float(model(img_p, img_o).item())
+
+    np.testing.assert_allclose(mat, ref, atol=1e-5, rtol=1e-5)
+
+
+def test_amp_mode_follows_legacy_code_path(config: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify 'amp' mode still caches bf16/fp16 features and passes amp dtype to autocast."""
+    model, cfg = _make_toy_model_and_cfg(config)
+    df = _make_toy_df(4)
+    profile = _mock_bf16_profile()
+    device = torch.device("cpu")
+
+    seen_autocast: list[tuple[torch.dtype, bool]] = []
+    orig_autocast = torch.amp.autocast
+
+    def spy_autocast(device_type: str, dtype: Any = None, enabled: bool = True, **kw: Any) -> Any:
+        seen_autocast.append((dtype, enabled))
+        return orig_autocast(device_type, dtype=dtype, enabled=enabled, **kw)
+
+    monkeypatch.setattr(torch.amp, "autocast", spy_autocast)
+
+    orig_elems = [list(e) for e in df["orig_elements"].tolist()]
+    plag_elems = [list(e) for e in df["plag_elements"].tolist()]
+
+    f_orig = extract_branch_features(model, orig_elems, cfg, profile, device, eval_precision="amp")
+    f_plag = extract_branch_features(model, plag_elems, cfg, profile, device, eval_precision="amp")
+    assert f_orig.dtype == torch.bfloat16
+    assert f_plag.dtype == torch.bfloat16
+
+    # On CPU, autocast is disabled by _amp_dtype while cached features are already bf16;
+    # stub forward_head to accept bf16 on CPU without altering production amp behavior.
+    seen_head_dtypes: list[tuple[torch.dtype, torch.dtype]] = []
+
+    def bf16_head(fa: torch.Tensor, fb: torch.Tensor) -> torch.Tensor:
+        seen_head_dtypes.append((fa.dtype, fb.dtype))
+        return (fa.float().mean(dim=1, keepdim=True) - fb.float().mean(dim=1, keepdim=True)).abs().to(torch.bfloat16)
+
+    monkeypatch.setattr(model, "forward_head", bf16_head)
+
+    _ = compute_head_similarity_matrix(model, f_plag, f_orig, profile, device, eval_precision="amp")
+    _ = evaluate_pair_classification(model, f_plag, f_orig, df, cfg, profile, device, eval_precision="amp")
+    assert seen_autocast and all(dt == torch.bfloat16 for dt, _ in seen_autocast)
+    assert seen_head_dtypes and all(a == torch.bfloat16 and b == torch.bfloat16 for a, b in seen_head_dtypes)
+
+
+def test_fp32_disables_and_restores_tf32_even_on_error(
+    config: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify TF32 flags are forced False during fp32 eval and restored even if eval raises."""
+    model, cfg = _make_toy_model_and_cfg(config)
+    df = _make_toy_df(4)
+    profile = _mock_bf16_profile()
+    device = torch.device("cpu")
+
+    prev_m = bool(torch.backends.cuda.matmul.allow_tf32)
+    prev_c = bool(torch.backends.cudnn.allow_tf32)
+    try:
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+
+        observed_inside: list[tuple[bool, bool]] = []
+
+        def boom_head(fa: torch.Tensor, fb: torch.Tensor) -> torch.Tensor:
+            observed_inside.append(
+                (bool(torch.backends.cuda.matmul.allow_tf32), bool(torch.backends.cudnn.allow_tf32))
+            )
+            raise RuntimeError("boom during head eval")
+
+        monkeypatch.setattr(model, "forward_head", boom_head)
+
+        f_zero = torch.zeros((4, cfg["model"]["flatten_dim"]), dtype=torch.float32)
+        with pytest.raises(RuntimeError, match="boom during head eval"):
+            compute_head_similarity_matrix(model, f_zero, f_zero, profile, device, eval_precision="fp32")
+
+        assert observed_inside == [(False, False)]
+        assert bool(torch.backends.cuda.matmul.allow_tf32) is True
+        assert bool(torch.backends.cudnn.allow_tf32) is True
+    finally:
+        torch.backends.cuda.matmul.allow_tf32 = prev_m
+        torch.backends.cudnn.allow_tf32 = prev_c
+
+
+def test_compute_tie_rate() -> None:
+    """Verify tie_rate counts share of rows with >1 candidate at exact top score."""
+    mat = np.array(
+        [
+            [5.0, 4.0, 3.0],  # unique top
+            [5.0, 5.0, 3.0],  # tie (2)
+            [2.0, 2.0, 2.0],  # tie (3)
+            [1.0, 9.0, 2.0],  # unique top
+        ],
+        dtype=np.float32,
+    )
+    assert compute_tie_rate(mat) == pytest.approx(0.5)
 

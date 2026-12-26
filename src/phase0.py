@@ -2741,7 +2741,12 @@ def compute_step6_stats(
                 )
             else:
                 raise RuntimeError("Token vocabulary exceeds Unicode BMP range")
-        except Exception:
+        except Exception as exc:
+            if n_test >= 200:
+                raise RuntimeError(
+                    f"RapidFuzz C++ cdist unavailable for n_test={n_test} ({exc}). "
+                    "Install it with `pip install -q rapidfuzz` to avoid a slow O(N^2) Python fallback."
+                ) from exc
             # Pure-Python fallback (small datasets / unit tests only)
             dmat = np.zeros((n_test, n_test), dtype=np.int32)
             for i in range(n_test):

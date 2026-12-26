@@ -170,7 +170,7 @@ mpds/
     eval_ranking.py                # M9
     baselines.py                   # M10
   tests/                           # pytest, one file per module
-  notebooks/driver.ipynb           # calls into src/ only; contains no logic
+  notebooks/mpds_replication_and_phase1.ipynb  # calls into src/ only; contains no logic
   results/                         # reports, analyses, metrics JSON, manifests, bench files
 ```
 

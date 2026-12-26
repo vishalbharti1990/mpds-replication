@@ -16,7 +16,7 @@ MPD-S/
 │       ├── Phase 0 Data Exploration Roadmap From MIDI Files to Features.md # Phase 0 EDA plan (CPU-only)
 │       └── Phase 1 Validation Roadmap Verifying the MPD-S Replication Results.md # Phase 1 verification plan
 ├── notebooks/
-│   └── driver.ipynb                                                        # Google Colab replication driver (M0–M10, E0–E7)
+│   └── mpds_replication_and_phase1.ipynb                                   # Colab notebook: initial replication (M0–M10, E0–E7) & Phase 1 (P1-A–P1-P)
 ├── results/
 │   ├── replication_report.html                                             # Interactive HTML results report (light/dark mode)
 │   ├── report_analysis.md                                                  # Critical review of initial replication results

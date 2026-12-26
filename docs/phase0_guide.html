@@ -1,0 +1,1800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const stored = localStorage.getItem("phase0-guide-color-scheme");
+      document.querySelector('meta[name="color-scheme"]').content = stored ?? "light dark";
+    } catch (_) {}
+  </script>
+  <title>Phase 0 Guide — src/phase0.py &amp; Supporting Scripts | MPD-S</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+
+      --bg-light: #f8fafc;
+      --bg-dark: #0b1120;
+      --surface-light: #ffffff;
+      --surface-dark: #131c31;
+      --surface-alt-light: #f1f5f9;
+      --surface-alt-dark: #1b2640;
+      --code-bg-light: #f1f5f9;
+      --code-bg-dark: #0d1526;
+      --border-light: #cbd5e1;
+      --border-dark: #2c3b59;
+      --text-light: #0f172a;
+      --text-dark: #f1f5f9;
+      --muted-light: #475569;
+      --muted-dark: #94a3b8;
+      --accent-light: #0369a1;
+      --accent-dark: #38bdf8;
+      --indigo-light: #4338ca;
+      --indigo-dark: #818cf8;
+      --green-light: #047857;
+      --green-dark: #34d399;
+      --amber-light: #b45309;
+      --amber-dark: #fbbf24;
+      --rose-light: #be123c;
+      --rose-dark: #fb7185;
+      --purple-light: #7e22ce;
+      --purple-dark: #c084fc;
+      --svg-box-light: #f8fafc;
+      --svg-box-dark: #18233a;
+
+      /* Fallbacks for browsers without light-dark() */
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --code-bg: var(--code-bg-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --accent: var(--accent-light);
+      --indigo: var(--indigo-light);
+      --green: var(--green-light);
+      --amber: var(--amber-light);
+      --rose: var(--rose-light);
+      --purple: var(--purple-light);
+      --svg-box: var(--svg-box-light);
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05);
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --code-bg: var(--code-bg-dark);
+        --border: var(--border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --accent: var(--accent-dark);
+        --indigo: var(--indigo-dark);
+        --green: var(--green-dark);
+        --amber: var(--amber-dark);
+        --rose: var(--rose-dark);
+        --purple: var(--purple-dark);
+        --svg-box: var(--svg-box-dark);
+        --shadow: 0 2px 6px rgba(0, 0, 0, 0.25), 0 10px 28px rgba(0, 0, 0, 0.22);
+      }
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --surface-alt: var(--surface-alt-dark);
+      --code-bg: var(--code-bg-dark);
+      --border: var(--border-dark);
+      --text: var(--text-dark);
+      --muted: var(--muted-dark);
+      --accent: var(--accent-dark);
+      --indigo: var(--indigo-dark);
+      --green: var(--green-dark);
+      --amber: var(--amber-dark);
+      --rose: var(--rose-dark);
+      --purple: var(--purple-dark);
+      --svg-box: var(--svg-box-dark);
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.25), 0 10px 28px rgba(0, 0, 0, 0.22);
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --code-bg: var(--code-bg-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --accent: var(--accent-light);
+      --indigo: var(--indigo-light);
+      --green: var(--green-light);
+      --amber: var(--amber-light);
+      --rose: var(--rose-light);
+      --purple: var(--purple-light);
+      --svg-box: var(--svg-box-light);
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.05);
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --code-bg: light-dark(var(--code-bg-light), var(--code-bg-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --indigo: light-dark(var(--indigo-light), var(--indigo-dark));
+        --green: light-dark(var(--green-light), var(--green-dark));
+        --amber: light-dark(var(--amber-light), var(--amber-dark));
+        --rose: light-dark(var(--rose-light), var(--rose-dark));
+        --purple: light-dark(var(--purple-light), var(--purple-dark));
+        --svg-box: light-dark(var(--svg-box-light), var(--svg-box-dark));
+        --scrollbar-track: light-dark(#e2e8f0, #0f172a);
+        --scrollbar-thumb: light-dark(#64748b, #475569);
+        scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+        accent-color: light-dark(var(--accent-light), var(--accent-dark));
+      }
+    }
+
+    @supports not (scrollbar-color: auto) {
+      ::-webkit-scrollbar { width: 10px; height: 10px; }
+      ::-webkit-scrollbar-track { background: var(--surface-alt); }
+      ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+    }
+
+    /* Forced Colors Mode support */
+    @media (forced-colors: active) {
+      .card, .callout, .code-block, .diagram-wrap, .chip, nav.toc a {
+        border: 1px solid CanvasText;
+        box-shadow: none;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.6;
+      font-size: 15.5px;
+    }
+
+    a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+    a:hover { text-decoration-thickness: 2px; }
+
+    code, pre { font-family: var(--mono); }
+    code {
+      font-size: 0.89em;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 5px;
+      word-break: break-word;
+    }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 28px 22px 84px;
+    }
+
+    /* Header */
+    header.hero {
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: color-mix(in oklab, var(--accent) 12%, transparent);
+      border: 1px solid color-mix(in oklab, var(--accent) 35%, var(--border));
+      padding: 4px 11px;
+      border-radius: 999px;
+    }
+
+    /* Two-state theme toggle following system default + override */
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .theme-btn:hover { border-color: var(--accent); }
+    .theme-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .theme-btn .mode-dark-label { display: none; }
+    .theme-btn .mode-light-label { display: inline-flex; align-items: center; gap: 6px; }
+    @media (prefers-color-scheme: dark) {
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-btn .mode-light-label { display: none; }
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-btn .mode-dark-label { display: inline-flex; align-items: center; gap: 6px; }
+    }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-btn .mode-light-label { display: none; }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-btn .mode-dark-label { display: inline-flex; align-items: center; gap: 6px; }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) .theme-btn .mode-dark-label { display: none; }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) .theme-btn .mode-light-label { display: inline-flex; align-items: center; gap: 6px; }
+
+    h1 {
+      font-size: clamp(1.75rem, 3.2vw, 2.4rem);
+      line-height: 1.2;
+      margin: 0 0 10px;
+      letter-spacing: -0.02em;
+    }
+
+    .lead {
+      font-size: 1.05rem;
+      color: var(--muted);
+      max-width: 78ch;
+      margin: 0;
+    }
+
+    .stat-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-top: 22px;
+    }
+
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 15px;
+    }
+    .stat-num {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--accent);
+    }
+    .stat-label {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Sticky jump nav */
+    nav.toc {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 10px 0;
+      margin-bottom: 24px;
+      background: color-mix(in oklab, var(--bg) 92%, transparent);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    nav.toc a {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      text-decoration: none;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    nav.toc a:hover,
+    nav.toc a:focus-visible {
+      border-color: var(--accent);
+      color: var(--accent);
+      outline: none;
+    }
+
+    /* Sections & Cards */
+    section {
+      margin-top: 44px;
+      scroll-margin-top: 64px;
+    }
+
+    h2 {
+      font-size: 1.5rem;
+      margin: 0 0 8px;
+      letter-spacing: -0.015em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sec-tag {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--indigo);
+      background: color-mix(in oklab, var(--indigo) 12%, transparent);
+      border: 1px solid color-mix(in oklab, var(--indigo) 32%, var(--border));
+      border-radius: 6px;
+      padding: 2px 8px;
+    }
+
+    h3 {
+      font-size: 1.15rem;
+      margin: 26px 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .fn-badge {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 7px;
+    }
+
+    p.sec-intro {
+      color: var(--muted);
+      margin: 0 0 18px;
+      max-width: 82ch;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+      margin-top: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin: 18px 0;
+      border: 1px solid var(--border);
+      border-left-width: 4px;
+      background: var(--surface);
+      font-size: 14.5px;
+    }
+    .callout strong.c-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 5px;
+      font-size: 13.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .callout.warn {
+      border-left-color: var(--amber);
+      background: color-mix(in oklab, var(--amber) 7%, var(--surface));
+    }
+    .callout.warn strong.c-title { color: var(--amber); }
+    .callout.info {
+      border-left-color: var(--accent);
+      background: color-mix(in oklab, var(--accent) 7%, var(--surface));
+    }
+    .callout.info strong.c-title { color: var(--accent); }
+    .callout.tip {
+      border-left-color: var(--green);
+      background: color-mix(in oklab, var(--green) 7%, var(--surface));
+    }
+    .callout.tip strong.c-title { color: var(--green); }
+    .callout.alert {
+      border-left-color: var(--rose);
+      background: color-mix(in oklab, var(--rose) 7%, var(--surface));
+    }
+    .callout.alert strong.c-title { color: var(--rose); }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      margin-top: 14px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .chip.done {
+      color: var(--green);
+      border-color: color-mix(in oklab, var(--green) 45%, var(--border));
+      background: color-mix(in oklab, var(--green) 10%, transparent);
+    }
+    .chip.support {
+      color: var(--indigo);
+      border-color: color-mix(in oklab, var(--indigo) 45%, var(--border));
+      background: color-mix(in oklab, var(--indigo) 10%, transparent);
+    }
+    .chip.pending {
+      color: var(--muted);
+      background: var(--surface-alt);
+    }
+
+    /* SVG Diagram Container */
+    .diagram-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-top: 16px;
+      overflow-x: auto;
+      box-shadow: var(--shadow);
+    }
+    .diagram-wrap svg {
+      display: block;
+      width: 100%;
+      max-width: 1080px;
+      height: auto;
+      margin: 0 auto;
+    }
+    .diagram-caption {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    /* Annotated Code Split */
+    .code-block {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-top: 14px;
+    }
+    .code-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .code-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 12.6px;
+      line-height: 1.55;
+    }
+    .code-table td {
+      padding: 2px 10px;
+      border-bottom: none;
+      vertical-align: top;
+    }
+    .code-table tr.hl {
+      background: color-mix(in oklab, var(--accent) 11%, transparent);
+    }
+    .code-table .ln {
+      width: 44px;
+      text-align: right;
+      color: var(--muted);
+      user-select: none;
+      border-right: 1px solid var(--border);
+      padding-right: 10px;
+    }
+    .code-table .src {
+      white-space: pre;
+      padding-left: 12px;
+      color: var(--text);
+    }
+    .code-table .note-col {
+      font-family: var(--sans);
+      font-size: 12.5px;
+      color: var(--muted);
+      white-space: normal;
+      min-width: 240px;
+      max-width: 340px;
+      border-left: 1px dashed var(--border);
+      padding: 2px 12px;
+    }
+    .code-scroll { overflow-x: auto; }
+
+    /* Plain preformatted snippet */
+    pre.snippet {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-size: 12.7px;
+      line-height: 1.55;
+      color: var(--text);
+    }
+
+    /* Interactive Pitch-Interval Playground */
+    .playground {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-top: 16px;
+      box-shadow: var(--shadow);
+    }
+    .pg-controls {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .pg-controls label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .pg-btn-group {
+      display: inline-flex;
+      gap: 5px;
+    }
+    .pg-btn {
+      padding: 4px 10px;
+      font-size: 12.5px;
+      font-family: var(--mono);
+      font-weight: 600;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .pg-btn[aria-pressed="true"] {
+      background: var(--accent);
+      color: var(--bg);
+      border-color: var(--accent);
+    }
+    .pg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .pg-rows {
+      display: grid;
+      gap: 10px;
+    }
+    .pg-row {
+      display: grid;
+      grid-template-columns: 155px 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+    .pg-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .pg-tokens {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 12.5px;
+    }
+    .tok {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+    .tok.rest {
+      color: var(--rose);
+      border-style: dashed;
+      border-color: var(--rose);
+    }
+    .tok.shifted {
+      color: var(--amber);
+      border-color: color-mix(in oklab, var(--amber) 55%, var(--border));
+      background: color-mix(in oklab, var(--amber) 10%, transparent);
+    }
+    .tok.interval {
+      color: var(--green);
+      border-color: color-mix(in oklab, var(--green) 50%, var(--border));
+      background: color-mix(in oklab, var(--green) 10%, transparent);
+      font-weight: 700;
+    }
+    .tok.gram {
+      color: var(--indigo);
+      border-color: color-mix(in oklab, var(--indigo) 50%, var(--border));
+      background: color-mix(in oklab, var(--indigo) 10%, transparent);
+      font-weight: 700;
+    }
+
+    /* Interactive 14-song fixture grid */
+    .fixture-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .song-tile {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 11px;
+      background: var(--surface-alt);
+      font-size: 12.2px;
+    }
+    .song-tile .sid {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 12.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .song-tile.cat-dup { border-left: 4px solid var(--rose); }
+    .song-tile.cat-meter { border-left: 4px solid var(--amber); }
+    .song-tile.cat-rest { border-left: 4px solid var(--purple); }
+    .song-tile.cat-dur { border-left: 4px solid var(--accent); }
+    .song-tile.cat-rand { border-left: 4px solid var(--green); }
+    .song-tile.cat-unused { opacity: 0.72; border-style: dashed; }
+
+    /* Copy command box */
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 12px;
+      margin-top: 8px;
+      font-family: var(--mono);
+      font-size: 12.8px;
+    }
+    .cmd-row span { overflow-x: auto; white-space: nowrap; }
+    .copy-btn {
+      flex-shrink: 0;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Checklist */
+    .checklist {
+      list-style: none;
+      padding: 0;
+      margin: 12px 0 0;
+      display: grid;
+      gap: 8px;
+    }
+    .checklist li label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface-alt);
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .checklist li input[type="checkbox"] {
+      margin-top: 3px;
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+    .checklist li input:checked + span {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: 56px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Syntax helpers */
+    .kw { color: var(--purple); font-weight: 600; }
+    .str { color: var(--green); }
+    .cmt { color: var(--muted); font-style: italic; }
+    .num { color: var(--amber); }
+
+    @media (max-width: 720px) {
+      .pg-row { grid-template-columns: 1fr; }
+      .code-table .note-col { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <div class="hero-top">
+        <span class="eyebrow">
+          <span aria-hidden="true">◆</span>
+          <span>MPD-S Replication · Phase 0 Docs</span>
+        </span>
+        <button type="button" class="theme-btn" id="themeToggle" aria-label="Toggle color scheme">
+          <span class="mode-light-label">
+            <span aria-hidden="true">🌙</span>
+            <span>Dark mode</span>
+          </span>
+          <span class="mode-dark-label">
+            <span aria-hidden="true">☀️</span>
+            <span>Light mode</span>
+          </span>
+        </button>
+      </div>
+      <h1>Phase 0 Illustrated Guide: <code>src/phase0.py</code> &amp; Companion Scripts</h1>
+      <p class="lead">
+        Line-by-line documentation, diagrams, and interactive walkthroughs for every Phase 0 script currently in <code>MPD-S/</code>: stratified sample selection (<code>src/phase0.py</code>), unit test fixtures (<code>tests/test_phase0.py</code>), the Colab exploration notebook (<code>notebooks/phase0_explore.ipynb</code>), and Drive code syncing (<code>notebooks/sync_to_drive.ipynb</code>).
+      </p>
+
+      <div class="stat-strip">
+        <div class="stat">
+          <div class="stat-num">4 files</div>
+          <div class="stat-label">Phase 0 code, test &amp; notebook artifacts</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">12 songs</div>
+          <div class="stat-label">Fixed stratified audit sample (5 buckets)</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">36 windows</div>
+          <div class="stat-label">3 kept 8-bar windows per sampled song</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">CPU only</div>
+          <div class="stat-label">No GPU required for Phase 0 Step 0–6</div>
+        </div>
+      </div>
+    </header>
+
+    <nav class="toc" aria-label="Page sections">
+      <a href="#overview">Architecture</a>
+      <a href="#resolve-dir">_resolve_results_dir</a>
+      <a href="#near-dup">Near-Duplicate 5-Grams</a>
+      <a href="#sample-select">select_phase0_sample</a>
+      <a href="#cli-main">CLI main()</a>
+      <a href="#test-phase0">test_phase0.py</a>
+      <a href="#notebooks">Notebooks</a>
+      <a href="#run-checklist">Run Checklist</a>
+    </nav>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 1: OVERVIEW & ARCHITECTURE                               -->
+    <!-- ================================================================ -->
+    <section id="overview">
+      <h2><span class="sec-tag">01</span> Phase 0 File Map &amp; Pipeline Architecture</h2>
+      <p class="sec-intro">
+        Phase 0 audits the preprocessing pipeline before Phase 1 validation or any Phase 2 retraining. Right now, <strong>Step 0 (stratified sample selection)</strong> is implemented and ready to review; Steps 1–6 (raw MIDI audio, extraction round-trip, meter scaling plots, aligned feature views, synthetic copy diffs, and dataset-level histograms) will be added to <code>src/phase0.py</code> and <code>notebooks/phase0_explore.ipynb</code> one step at a time.
+      </p>
+
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 1040 315" role="img" aria-label="Phase 0 architecture diagram linking GitHub, sync_to_drive.ipynb, Google Drive, phase0_explore.ipynb, src/phase0.py, M1-M4 artifacts, sample_ids.json, and test_phase0.py">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" style="color: var(--accent);" />
+            </marker>
+            <marker id="arr-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" style="color: var(--muted);" />
+            </marker>
+          </defs>
+
+          <!-- Zone labels -->
+          <rect x="14" y="14" width="230" height="190" rx="12" fill="none" stroke="var(--border)" stroke-dasharray="5 4" />
+          <text x="28" y="34" font-size="11" font-weight="700" fill="var(--muted)" font-family="var(--sans)">CODE SYNC (COLAB)</text>
+
+          <rect x="274" y="14" width="490" height="190" rx="12" fill="none" stroke="var(--border)" stroke-dasharray="5 4" />
+          <text x="288" y="34" font-size="11" font-weight="700" fill="var(--muted)" font-family="var(--sans)">PHASE 0 STEP 0 EXECUTION</text>
+
+          <rect x="794" y="14" width="232" height="190" rx="12" fill="none" stroke="var(--border)" stroke-dasharray="5 4" />
+          <text x="808" y="34" font-size="11" font-weight="700" fill="var(--muted)" font-family="var(--sans)">OUTPUT &amp; REVIEW</text>
+
+          <!-- GitHub / Mac -->
+          <rect x="34" y="52" width="190" height="54" rx="9" fill="var(--svg-box)" stroke="var(--indigo)" stroke-width="1.6" />
+          <text x="129" y="75" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">GitHub / Mac Zip</text>
+          <text x="129" y="93" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--mono)">config.yaml, src/, tests/</text>
+
+          <!-- sync_to_drive.ipynb -->
+          <rect x="34" y="130" width="190" height="56" rx="9" fill="var(--svg-box)" stroke="var(--accent)" stroke-width="1.6" />
+          <text x="129" y="153" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)" font-family="var(--mono)">sync_to_drive.ipynb</text>
+          <text x="129" y="172" text-anchor="middle" font-size="11" fill="var(--muted)">Cell 2 (git) or Cell 3 (zip)</text>
+
+          <line x1="129" y1="106" x2="129" y2="128" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arr)" />
+
+          <!-- Drive code_sync -->
+          <rect x="294" y="52" width="195" height="54" rx="9" fill="var(--svg-box)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="391" y="74" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Google Drive</text>
+          <text x="391" y="92" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="var(--mono)">MyDrive/mpds/code_sync/</text>
+
+          <path d="M 224 158 C 258 158, 252 79, 292 79" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arr)" />
+
+          <!-- phase0_explore.ipynb -->
+          <rect x="294" y="130" width="195" height="56" rx="9" fill="var(--svg-box)" stroke="var(--accent)" stroke-width="1.6" />
+          <text x="391" y="153" text-anchor="middle" font-size="11.8" font-weight="700" fill="var(--text)" font-family="var(--mono)">phase0_explore.ipynb</text>
+          <text x="391" y="172" text-anchor="middle" font-size="11" fill="var(--muted)">Step 0A setup · Step 0B run</text>
+
+          <line x1="391" y1="106" x2="391" y2="128" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arr)" />
+
+          <!-- src/phase0.py -->
+          <rect x="536" y="72" width="208" height="96" rx="10" fill="var(--svg-box)" stroke="var(--green)" stroke-width="2" />
+          <text x="640" y="96" text-anchor="middle" font-size="13" font-weight="800" fill="var(--green)" font-family="var(--mono)">src/phase0.py</text>
+          <text x="640" y="117" text-anchor="middle" font-size="11" fill="var(--text)" font-family="var(--mono)">_resolve_results_dir()</text>
+          <text x="640" y="134" text-anchor="middle" font-size="11" fill="var(--text)" font-family="var(--mono)">_find_top_near_duplicate_pair()</text>
+          <text x="640" y="151" text-anchor="middle" font-size="11" fill="var(--text)" font-family="var(--mono)">select_phase0_sample()</text>
+
+          <path d="M 489 158 L 512 158 L 512 120 L 534 120" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arr)" />
+
+          <!-- sample_ids.json -->
+          <rect x="814" y="56" width="192" height="66" rx="9" fill="var(--svg-box)" stroke="var(--green)" stroke-width="1.8" />
+          <text x="910" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)" font-family="var(--mono)">sample_ids.json</text>
+          <text x="910" y="98" text-anchor="middle" font-size="11" fill="var(--muted)">12 distinct songs</text>
+          <text x="910" y="113" text-anchor="middle" font-size="11" fill="var(--muted)">36 windows (seed=42)</text>
+
+          <line x1="744" y1="100" x2="812" y2="89" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arr)" />
+
+          <!-- Future Steps 1-6 -->
+          <rect x="814" y="138" width="192" height="50" rx="9" fill="var(--svg-box)" stroke="var(--border)" stroke-dasharray="4 3" stroke-width="1.5" />
+          <text x="910" y="160" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--muted)">Phase 0 Steps 1–6</text>
+          <text x="910" y="177" text-anchor="middle" font-size="10.8" fill="var(--muted)">Reuses fixed sample_ids.json</text>
+
+          <line x1="910" y1="122" x2="910" y2="136" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arr-muted)" />
+
+          <!-- Bottom Inputs: M1-M4 Artifacts -->
+          <rect x="274" y="228" width="490" height="70" rx="10" fill="var(--svg-box)" stroke="var(--amber)" stroke-width="1.6" />
+          <text x="290" y="249" font-size="11" font-weight="700" fill="var(--amber)">M1–M4 PREPROCESSING ARTIFACTS (READ-ONLY INPUTS)</text>
+          <text x="290" y="272" font-size="11.3" fill="var(--text)" font-family="var(--mono)">manifest.csv  ·  extracted_elements.parquet</text>
+          <text x="290" y="289" font-size="11.3" fill="var(--text)" font-family="var(--mono)">windows.parquet  ·  splits.json</text>
+
+          <path d="M 640 228 L 640 170" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arr)" />
+
+          <!-- Bottom Left: Unit Tests -->
+          <rect x="14" y="228" width="230" height="70" rx="10" fill="var(--svg-box)" stroke="var(--purple)" stroke-width="1.6" />
+          <text x="129" y="250" text-anchor="middle" font-size="12" font-weight="700" fill="var(--purple)" font-family="var(--mono)">tests/test_phase0.py</text>
+          <text x="129" y="269" text-anchor="middle" font-size="11" fill="var(--muted)">Synthetic 14-song fixture</text>
+          <text x="129" y="285" text-anchor="middle" font-size="11" fill="var(--muted)">Tests determinism &amp; quotas</text>
+
+          <path d="M 244 263 L 260 263 L 260 214 L 580 214 L 580 170" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-muted)" />
+        </svg>
+        <p class="diagram-caption">Figure 1 — How all four Phase 0 artifacts connect from code sync to <code>results/phase0/sample_ids.json</code>.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>File</th>
+              <th>Size</th>
+              <th>Role</th>
+              <th>Key Symbols</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>MPD-S/src/phase0.py</code></td>
+              <td>408 lines</td>
+              <td>Core Step 0 module selecting the deterministic 12-song / 36-window stratified sample.</td>
+              <td><code>_resolve_results_dir</code>, <code>_find_top_near_duplicate_pair</code>, <code>select_phase0_sample</code>, <code>main</code></td>
+              <td><span class="chip done">✓ Step 0 ready</span></td>
+            </tr>
+            <tr>
+              <td><code>MPD-S/tests/test_phase0.py</code></td>
+              <td>115 lines</td>
+              <td>Unit test with a 14-song synthetic corpus validating quotas, uniqueness, and determinism.</td>
+              <td><code>config</code> fixture, <code>test_select_phase0_sample_stratified</code></td>
+              <td><span class="chip done">✓ Step 0 ready</span></td>
+            </tr>
+            <tr>
+              <td><code>MPD-S/notebooks/phase0_explore.ipynb</code></td>
+              <td>3 cells</td>
+              <td>CPU-only exploration notebook that mounts Drive, pulls code from <code>code_sync/</code>, and runs Step 0.</td>
+              <td>Step 0A (Drive mount &amp; copy), Step 0B (<code>select_phase0_sample</code> + DataFrame preview)</td>
+              <td><span class="chip done">✓ Step 0 only</span></td>
+            </tr>
+            <tr>
+              <td><code>MPD-S/notebooks/sync_to_drive.ipynb</code></td>
+              <td>4 active cells</td>
+              <td>Helper notebook to populate <code>/content/drive/MyDrive/mpds/code_sync</code> via GitHub or zip upload.</td>
+              <td>Cell 1 (mount), Cell 2 (<code>git clone</code>), Cell 3 (<code>files.upload</code> router)</td>
+              <td><span class="chip support">◆ Helper</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <strong class="c-title"><span aria-hidden="true">⚠</span> Minor Doc/Comment Discrepancies Spotted in <code>src/phase0.py</code></strong>
+        <p style="margin:0;">
+          Three comments inside <code>src/phase0.py</code> (lines <strong>8</strong>, <strong>277–278</strong>, and <strong>319</strong>) mistakenly refer to <em>"16-bar windows / 32×128×512 tensors / 32-step-per-bar quantization"</em>. The actual codebase (<code>config.yaml</code>, <code>src/data/segment.py</code>, and <code>src/data/render.py</code>) uses <strong>8-bar windows</strong> (<code>window_bars: 8</code>, <code>stride_bars: 4</code>, <code>32.0</code> quarter notes) rasterized to <strong><code>128 × 320</code></strong> piano-roll images at <code>0.1</code>-beat resolution (<code>10</code> pixels per quarter note). In addition, <code>import numpy as np</code> (line 25) is currently unused. None of these affect Step 0's logic, and this guide documents the actual runtime behavior.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 2: _resolve_results_dir                                  -->
+    <!-- ================================================================ -->
+    <section id="resolve-dir">
+      <h2><span class="sec-tag">02</span> <code>_resolve_results_dir()</code> <span class="fn-badge">src/phase0.py · L31–L46</span></h2>
+      <p class="sec-intro">
+        Allows the exact same <code>select_phase0_sample()</code> function to run on Google Colab (where artifacts live on Drive), locally offline (repo-relative <code>results/</code>), or inside pytest (<code>tmp_path / "results"</code>).
+      </p>
+
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 980 128" role="img" aria-label="Three-step resolution order for _resolve_results_dir">
+          <defs>
+            <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" style="color: var(--accent);" />
+            </marker>
+          </defs>
+          <!-- Step 1 -->
+          <rect x="18" y="22" width="265" height="82" rx="10" fill="var(--svg-box)" stroke="var(--accent)" stroke-width="1.8" />
+          <text x="34" y="46" font-size="11.5" font-weight="800" fill="var(--accent)">1. EXPLICIT OVERRIDE</text>
+          <text x="34" y="67" font-size="12" fill="var(--text)" font-family="var(--mono)">if results_dir is not None</text>
+          <text x="34" y="88" font-size="11.2" fill="var(--muted)">Used by pytest &amp; CLI --results_dir</text>
+
+          <line x1="283" y1="63" x2="352" y2="63" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arr2)" />
+          <text x="318" y="55" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-weight="700">None</text>
+
+          <!-- Step 2 -->
+          <rect x="356" y="22" width="285" height="82" rx="10" fill="var(--svg-box)" stroke="var(--green)" stroke-width="1.8" />
+          <text x="372" y="46" font-size="11.5" font-weight="800" fill="var(--green)">2. CONFIG PATH (IF EXISTS)</text>
+          <text x="372" y="67" font-size="11.6" fill="var(--text)" font-family="var(--mono)">config["paths"]["results_dir"]</text>
+          <text x="372" y="88" font-size="11.2" fill="var(--muted)">Colab: /content/drive/MyDrive/mpds/results</text>
+
+          <line x1="641" y1="63" x2="704" y2="63" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#arr2)" />
+          <text x="672" y="55" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-weight="700">missing</text>
+
+          <!-- Step 3 -->
+          <rect x="708" y="22" width="254" height="82" rx="10" fill="var(--svg-box)" stroke="var(--indigo)" stroke-width="1.8" />
+          <text x="724" y="46" font-size="11.5" font-weight="800" fill="var(--indigo)">3. LOCAL REPO FALLBACK</text>
+          <text x="724" y="67" font-size="11.6" fill="var(--text)" font-family="var(--mono)">&lt;repo&gt;/results</text>
+          <text x="724" y="88" font-size="11.2" fill="var(--muted)">Path(__file__).parent.parent / "results"</text>
+        </svg>
+        <p class="diagram-caption">Figure 2 — Fallback chain inside <code>_resolve_results_dir</code>. Priority stops at the first matching path.</p>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 3: _find_top_near_duplicate_pair                         -->
+    <!-- ================================================================ -->
+    <section id="near-dup">
+      <h2><span class="sec-tag">03</span> <code>_find_top_near_duplicate_pair()</code> <span class="fn-badge">src/phase0.py · L49–L118</span></h2>
+      <p class="sec-intro">
+        Finds the single highest-similarity cross-song pair among eligible songs to populate Bucket 1 (<code>near_duplicate</code>). It uses <strong>pitch-interval 5-grams</strong> for transposition invariance and an <strong>inverted postings index</strong> so it scales comfortably without an $O(N^2)$ all-pairs scan.
+      </p>
+
+      <!-- Interactive Pitch-Interval Playground -->
+      <div class="playground" aria-labelledby="pg-title">
+        <div class="pg-controls">
+          <strong id="pg-title" style="font-size:14px;">Interactive Demo · Pitch-Interval 5-Grams (Lines 78–84)</strong>
+          <label>
+            <span>Transpose:</span>
+            <span class="pg-btn-group" role="group" aria-label="Transposition semitones">
+              <button type="button" class="pg-btn" data-shift="0" aria-pressed="true">0 st</button>
+              <button type="button" class="pg-btn" data-shift="2" aria-pressed="false">+2 st</button>
+              <button type="button" class="pg-btn" data-shift="5" aria-pressed="false">+5 st</button>
+              <button type="button" class="pg-btn" data-shift="-3" aria-pressed="false">−3 st</button>
+            </span>
+          </label>
+          <label style="cursor:pointer;">
+            <input type="checkbox" id="pgIncludeRest" checked />
+            <span>Raw track contains a rest (<code>-1</code>)</span>
+          </label>
+        </div>
+
+        <div class="pg-rows">
+          <div class="pg-row">
+            <span class="pg-label">Raw note pitches</span>
+            <div class="pg-tokens" id="pgRaw"></div>
+          </div>
+          <div class="pg-row">
+            <span class="pg-label">1. Filtered (<code>p &gt;= 0</code>)</span>
+            <div class="pg-tokens" id="pgFiltered"></div>
+          </div>
+          <div class="pg-row">
+            <span class="pg-label">2. Intervals (<code>p[i+1]-p[i]</code>)</span>
+            <div class="pg-tokens" id="pgIntervals"></div>
+          </div>
+          <div class="pg-row">
+            <span class="pg-label">3. Unique 5-grams</span>
+            <div class="pg-tokens" id="pgGrams"></div>
+          </div>
+        </div>
+        <p style="font-size:12.8px; color:var(--muted); margin:12px 0 0;">
+          Try switching the transposition buttons: the raw MIDI pitches shift up/down, yet the <strong>intervals and 5-gram tuples stay 100% identical</strong>. Rests (<code>-1</code>) are stripped first so phrasing pauses do not break melodic contours.
+        </p>
+      </div>
+
+      <!-- Annotated Code for L72-L116 (highlighting L79-L87!) -->
+      <div class="code-block">
+        <div class="code-head">
+          <span>src/phase0.py · Lines 72–116</span>
+          <span>Highlighted rows = interval 5-gram extraction &amp; indexing (L79–L87)</span>
+        </div>
+        <div class="code-scroll">
+          <table class="code-table">
+            <tbody>
+              <tr>
+                <td class="ln">72</td>
+                <td class="src">sub_df = ext_df[ext_df[<span class="str">"song_id"</span>].astype(str).isin(eligible_songs)]</td>
+                <td class="note-col">Restrict scan to songs with &ge; 3 kept windows.</td>
+              </tr>
+              <tr>
+                <td class="ln">73</td>
+                <td class="src"><span class="kw">for</span> song_id, sdf <span class="kw">in</span> sub_df.groupby(<span class="str">"song_id"</span>, sort=False):</td>
+                <td class="note-col">Process one song at a time; skip sorting keys for speed.</td>
+              </tr>
+              <tr>
+                <td class="ln">76</td>
+                <td class="src">    notes = sdf.sort_values([<span class="str">"bar_idx"</span>, <span class="str">"onset_q"</span>])</td>
+                <td class="note-col">Ensure strict chronological order before differencing.</td>
+              </tr>
+              <tr>
+                <td class="ln">78</td>
+                <td class="src">    pitches = [int(p) <span class="kw">for</span> p <span class="kw">in</span> notes[<span class="str">"pitch"</span>].tolist() <span class="kw">if</span> int(p) &gt;= <span class="num">0</span>]</td>
+                <td class="note-col">Drop rests (<code>pitch == -1</code>) so pauses don't corrupt intervals.</td>
+              </tr>
+              <tr class="hl">
+                <td class="ln">79</td>
+                <td class="src">    <span class="kw">if</span> len(pitches) &lt; ngram_n + <span class="num">1</span>:</td>
+                <td class="note-col"><strong>Guard:</strong> need 6+ pitched notes to form 5 intervals (one 5-gram).</td>
+              </tr>
+              <tr class="hl">
+                <td class="ln">80</td>
+                <td class="src">        <span class="kw">continue</span></td>
+                <td class="note-col">Skip overly short melodies.</td>
+              </tr>
+              <tr class="hl">
+                <td class="ln">81</td>
+                <td class="src">    intervals = [pitches[i + <span class="num">1</span>] - pitches[i] <span class="kw">for</span> i <span class="kw">in</span> range(len(pitches) - <span class="num">1</span>)]</td>
+                <td class="note-col">Consecutive semitone steps &rarr; transposition-invariant contour.</td>
+              </tr>
+              <tr class="hl">
+                <td class="ln">82</td>
+                <td class="src">    grams = {tuple(intervals[i : i + ngram_n]) <span class="kw">for</span> i <span class="kw">in</span> range(len(intervals) - ngram_n + <span class="num">1</span>)}</td>
+                <td class="note-col">Sliding 5-interval window deduplicated into a Python <code>set</code>.</td>
+              </tr>
+              <tr class="hl">
+                <td class="ln">83</td>
+                <td class="src">    <span class="kw">if not</span> grams: <span class="kw">continue</span></td>
+                <td class="note-col">Defensive check against empty n-gram sets.</td>
+              </tr>
+              <tr class="hl">
+                <td class="ln">85</td>
+                <td class="src">    song_ngrams[sid] = grams</td>
+                <td class="note-col">Save set size <code>|A|</code> for exact Jaccard union denominator.</td>
+              </tr>
+              <tr class="hl">
+                <td class="ln">86</td>
+                <td class="src">    <span class="kw">for</span> g <span class="kw">in</span> grams:</td>
+                <td class="note-col">Register <code>sid</code> in the inverted index for each unique 5-gram.</td>
+              </tr>
+              <tr class="hl">
+                <td class="ln">87</td>
+                <td class="src">        postings[g].append(sid)</td>
+                <td class="note-col">Enables sparse pair counting over shared motifs only.</td>
+              </tr>
+              <tr>
+                <td class="ln">96</td>
+                <td class="src"><span class="kw">for</span> songs_with_g <span class="kw">in</span> postings.values():</td>
+                <td class="note-col">Walk each motif's posting list.</td>
+              </tr>
+              <tr>
+                <td class="ln">97</td>
+                <td class="src">    <span class="kw">if</span> len(songs_with_g) &lt; <span class="num">2</span> <span class="kw">or</span> len(songs_with_g) &gt; <span class="num">200</span>: <span class="kw">continue</span></td>
+                <td class="note-col">Skip singletons and ultra-common motifs (&gt; 200 songs, e.g. <code>(0,0,0,0,0)</code>).</td>
+              </tr>
+              <tr>
+                <td class="ln">99</td>
+                <td class="src">    unique_s = sorted(set(songs_with_g))</td>
+                <td class="note-col">Sorting ensures canonical <code>(sa &lt; sb)</code> pair keys (no double counting).</td>
+              </tr>
+              <tr>
+                <td class="ln">103</td>
+                <td class="src">            pair_inter[(sa, unique_s[j])] += <span class="num">1</span></td>
+                <td class="note-col">Count informative 5-grams shared by <code>(sa, sb)</code>.</td>
+              </tr>
+              <tr>
+                <td class="ln">110</td>
+                <td class="src">    union = len(song_ngrams[sa]) + len(song_ngrams[sb]) - inter</td>
+                <td class="note-col">Exact set identity: <code>|A ∪ B| = |A| + |B| − |A ∩ B|</code>.</td>
+              </tr>
+              <tr>
+                <td class="ln">113</td>
+                <td class="src">    jacc = float(inter) / float(union)</td>
+                <td class="note-col">Compare unrounded <code>jacc</code>; store <code>round(jacc, 4)</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Inverted Postings SVG -->
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 1000 225" role="img" aria-label="Diagram of inverted postings index mapping 5-gram tuples to song IDs, skipping common motifs over 200 songs, and computing Jaccard similarity">
+          <defs>
+            <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" style="color: var(--indigo);" />
+            </marker>
+          </defs>
+
+          <text x="20" y="26" font-size="11.5" font-weight="800" fill="var(--muted)">POSTINGS INDEX (g → [song_ids])</text>
+          <text x="415" y="26" font-size="11.5" font-weight="800" fill="var(--muted)">PAIR FILTER &amp; COUNT</text>
+          <text x="720" y="26" font-size="11.5" font-weight="800" fill="var(--muted)">EXACT JACCARD SCORE</text>
+
+          <!-- Postings rows -->
+          <rect x="20" y="42" width="335" height="44" rx="8" fill="var(--svg-box)" stroke="var(--indigo)" stroke-width="1.5" />
+          <text x="34" y="61" font-size="11.5" font-weight="700" fill="var(--indigo)" font-family="var(--mono)">(2, 2, 1, 2, 2)</text>
+          <text x="34" y="77" font-size="11" fill="var(--text)" font-family="var(--mono)">→ [song_A, song_B, song_C]  (n=3)</text>
+
+          <rect x="20" y="98" width="335" height="44" rx="8" fill="var(--svg-box)" stroke="var(--rose)" stroke-dasharray="5 3" stroke-width="1.5" />
+          <text x="34" y="117" font-size="11.5" font-weight="700" fill="var(--rose)" font-family="var(--mono)">(0, 0, 0, 0, 0)</text>
+          <text x="34" y="133" font-size="11" fill="var(--muted)" font-family="var(--mono)">→ [… 640 songs …]  (SKIPPED: &gt; 200)</text>
+
+          <rect x="20" y="154" width="335" height="44" rx="8" fill="var(--svg-box)" stroke="var(--border)" stroke-width="1.4" />
+          <text x="34" y="173" font-size="11.5" font-weight="700" fill="var(--muted)" font-family="var(--mono)">(-5, 3, -1, 4, 2)</text>
+          <text x="34" y="189" font-size="11" fill="var(--muted)" font-family="var(--mono)">→ [song_D]  (SKIPPED: n &lt; 2)</text>
+
+          <line x1="355" y1="64" x2="410" y2="90" stroke="var(--indigo)" stroke-width="1.8" marker-end="url(#arr3)" />
+
+          <!-- Pair inter box -->
+          <rect x="415" y="42" width="250" height="156" rx="10" fill="var(--svg-box)" stroke="var(--green)" stroke-width="1.6" />
+          <text x="431" y="66" font-size="11.5" font-weight="700" fill="var(--green)">Canonical Pairs (sa &lt; sb)</text>
+          <text x="431" y="92" font-size="11.8" fill="var(--text)" font-family="var(--mono)">(song_A, song_B) += 1</text>
+          <text x="431" y="116" font-size="11.8" fill="var(--text)" font-family="var(--mono)">(song_A, song_C) += 1</text>
+          <text x="431" y="140" font-size="11.8" fill="var(--text)" font-family="var(--mono)">(song_B, song_C) += 1</text>
+          <text x="431" y="176" font-size="10.8" fill="var(--muted)">Avoids scanning pairs with</text>
+          <text x="431" y="190" font-size="10.8" fill="var(--muted)">zero shared 5-grams.</text>
+
+          <line x1="665" y1="120" x2="715" y2="120" stroke="var(--indigo)" stroke-width="1.8" marker-end="url(#arr3)" />
+
+          <!-- Jaccard box -->
+          <rect x="720" y="42" width="260" height="156" rx="10" fill="var(--svg-box)" stroke="var(--accent)" stroke-width="1.8" />
+          <text x="738" y="68" font-size="11.5" font-weight="800" fill="var(--accent)">TOP PAIR SELECTED</text>
+          <text x="738" y="100" font-size="12.5" fill="var(--text)" font-family="var(--mono)">J = inter / (|A|+|B|-inter)</text>
+          <line x1="738" y1="115" x2="960" y2="115" stroke="var(--border)" />
+          <text x="738" y="138" font-size="11.5" fill="var(--muted)">Returns tuple:</text>
+          <text x="738" y="159" font-size="12" font-weight="700" fill="var(--green)" font-family="var(--mono)">(sa, sb, round(jacc, 4))</text>
+          <text x="738" y="182" font-size="10.8" fill="var(--muted)">Or None if &lt; 2 songs have grams</text>
+        </svg>
+        <p class="diagram-caption">Figure 3 — How <code>postings</code> filters out uninformative stop-motifs (&gt; 200 songs) and singletons (&lt; 2 songs) before computing exact Jaccard.</p>
+      </div>
+
+      <div class="callout info">
+        <strong class="c-title"><span aria-hidden="true">ℹ</span> Subtle Detail: Exact Set Size vs. Filtered Intersection</strong>
+        <p style="margin:0;">
+          <code>pair_inter[(sa, sb)]</code> skips ultra-common motifs (&gt; 200 songs), while <code>len(song_ngrams[sa])</code> still counts <em>all</em> unique 5-grams in song <code>A</code>. In practice, that slightly penalizes songs packed with generic motifs, which is actually desirable when surfacing genuine near-duplicates instead of repetitive pop ostinatos.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 4: select_phase0_sample                                  -->
+    <!-- ================================================================ -->
+    <section id="sample-select">
+      <h2><span class="sec-tag">04</span> <code>select_phase0_sample()</code> <span class="fn-badge">src/phase0.py · L121–L380</span></h2>
+      <p class="sec-intro">
+        Loads the four preprocessing artifacts, computes per-window rest and duration statistics, enforces <code>len(windows) &gt;= 3</code> eligibility, and selects <strong>12 disjoint songs</strong> across 5 stratified buckets in strict priority order.
+      </p>
+
+      <!-- 5-Bucket Funnel SVG -->
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 1040 278" role="img" aria-label="Five-bucket stratified sampling funnel producing 12 distinct songs and 36 windows">
+          <defs>
+            <marker id="arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" style="color: var(--muted);" />
+            </marker>
+          </defs>
+
+          <!-- Eligibility header bar -->
+          <rect x="20" y="14" width="1000" height="44" rx="10" fill="var(--svg-box)" stroke="var(--accent)" stroke-width="1.6" />
+          <text x="520" y="34" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">Eligible Song Pool: songs with ≥ 3 kept windows (raises ValueError if &lt; 12 eligible)</text>
+          <text x="520" y="50" text-anchor="middle" font-size="11" fill="var(--muted)">Each bucket draws from (eligible_songs − used_songs) so no song can appear in two buckets</text>
+
+          <!-- 5 Buckets -->
+          <!-- B1 -->
+          <rect x="20" y="84" width="186" height="122" rx="10" fill="var(--svg-box)" stroke="var(--rose)" stroke-width="2" />
+          <text x="34" y="106" font-size="11" font-weight="800" fill="var(--rose)">BUCKET 1 · 2 SONGS</text>
+          <text x="34" y="126" font-size="12.5" font-weight="700" fill="var(--text)" font-family="var(--mono)">near_duplicate</text>
+          <text x="34" y="148" font-size="11" fill="var(--muted)">Top pitch-interval</text>
+          <text x="34" y="163" font-size="11" fill="var(--muted)">5-gram Jaccard pair.</text>
+          <text x="34" y="189" font-size="10.8" font-weight="700" fill="var(--rose)" font-family="var(--mono)">mode: even</text>
+
+          <line x1="206" y1="145" x2="221" y2="145" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#arr4)" />
+
+          <!-- B2 -->
+          <rect x="223" y="84" width="186" height="122" rx="10" fill="var(--svg-box)" stroke="var(--amber)" stroke-width="2" />
+          <text x="237" y="106" font-size="11" font-weight="800" fill="var(--amber)">BUCKET 2 · 2 SONGS</text>
+          <text x="237" y="126" font-size="12.2" font-weight="700" fill="var(--text)" font-family="var(--mono)">meter_3_4_or_2_4</text>
+          <text x="237" y="148" font-size="11" fill="var(--muted)">Highest share (mean,</text>
+          <text x="237" y="163" font-size="11" fill="var(--muted)">then sum) of 2/4 or 3/4.</text>
+          <text x="237" y="189" font-size="10.8" font-weight="700" fill="var(--amber)" font-family="var(--mono)">mode: even</text>
+
+          <line x1="409" y1="145" x2="424" y2="145" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#arr4)" />
+
+          <!-- B3 -->
+          <rect x="426" y="84" width="186" height="122" rx="10" fill="var(--svg-box)" stroke="var(--purple)" stroke-width="2" />
+          <text x="440" y="106" font-size="11" font-weight="800" fill="var(--purple)">BUCKET 3 · 2 SONGS</text>
+          <text x="440" y="126" font-size="12.5" font-weight="700" fill="var(--text)" font-family="var(--mono)">high_rest</text>
+          <text x="440" y="148" font-size="11" fill="var(--muted)">Largest max window</text>
+          <text x="440" y="163" font-size="11" fill="var(--muted)">rest_ratio (&lt; 0.80 limit).</text>
+          <text x="440" y="189" font-size="10.8" font-weight="700" fill="var(--purple)" font-family="var(--mono)">mode: highest_rest</text>
+
+          <line x1="612" y1="145" x2="627" y2="145" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#arr4)" />
+
+          <!-- B4 -->
+          <rect x="629" y="84" width="186" height="122" rx="10" fill="var(--svg-box)" stroke="var(--accent)" stroke-width="2" />
+          <text x="643" y="106" font-size="11" font-weight="800" fill="var(--accent)">BUCKET 4 · 2 SONGS</text>
+          <text x="643" y="126" font-size="12.2" font-weight="700" fill="var(--text)" font-family="var(--mono)">extreme_duration</text>
+          <text x="643" y="148" font-size="11" fill="var(--muted)">1 min positive note +</text>
+          <text x="643" y="163" font-size="11" fill="var(--muted)">1 max note duration.</text>
+          <text x="643" y="189" font-size="10.5" font-weight="700" fill="var(--accent)" font-family="var(--mono)">shortest_ / longest_dur</text>
+
+          <line x1="815" y1="145" x2="830" y2="145" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#arr4)" />
+
+          <!-- B5 -->
+          <rect x="832" y="84" width="188" height="122" rx="10" fill="var(--svg-box)" stroke="var(--green)" stroke-width="2" />
+          <text x="846" y="106" font-size="11" font-weight="800" fill="var(--green)">BUCKET 5 · 4 SONGS</text>
+          <text x="846" y="126" font-size="12.5" font-weight="700" fill="var(--text)" font-family="var(--mono)">random_test</text>
+          <text x="846" y="148" font-size="11" fill="var(--muted)">rng.sample(4) from</text>
+          <text x="846" y="163" font-size="11" fill="var(--muted)">test-split songs only.</text>
+          <text x="846" y="189" font-size="10.8" font-weight="700" fill="var(--green)" font-family="var(--mono)">mode: even</text>
+
+          <!-- Output bar -->
+          <rect x="20" y="226" width="1000" height="38" rx="9" fill="color-mix(in oklab, var(--green) 10%, var(--svg-box))" stroke="var(--green)" stroke-width="1.5" />
+          <text x="520" y="250" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">
+            2 + 2 + 2 + 2 + 4 = 12 distinct songs × 3 windows = 36 windows → results/phase0/sample_ids.json
+          </text>
+        </svg>
+        <p class="diagram-caption">Figure 4 — Priority-ordered stratified sampling inside <code>select_phase0_sample()</code>. Arrow order prevents overlap via <code>used_songs</code>.</p>
+      </div>
+
+      <h3>Window Selection Modes: <code>_pick_windows()</code> <span class="fn-badge">L206–L234</span></h3>
+      <p class="sec-intro">
+        Once a song is chosen, <code>_pick_windows(sid, mode)</code> selects 3 of its kept windows. Edge-case buckets pick the <em>most extreme</em> windows so anomalies aren't missed; standard buckets sample evenly across the song's start, middle, and end.
+      </p>
+
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 980 198" role="img" aria-label="Comparison of even, highest_rest, shortest_dur, and longest_dur window selection across 9 kept windows of a song">
+          <!-- Column headers (w0..w8) -->
+          <text x="190" y="24" font-size="11.5" font-weight="700" fill="var(--muted)">Song timeline (example: 9 kept windows, sorted by window_id)</text>
+
+          <!-- Row 1: even -->
+          <text x="20" y="61" font-size="12.5" font-weight="700" fill="var(--text)" font-family="var(--mono)">even</text>
+          <text x="20" y="76" font-size="10.5" fill="var(--muted)">{0, len//2, len−1}</text>
+          <!-- 9 boxes -->
+          <g font-family="var(--mono)" font-size="11.5" text-anchor="middle">
+            <rect x="190" y="42" width="76" height="36" rx="6" fill="var(--accent)" stroke="var(--accent)" /><text x="228" y="64" fill="var(--bg)" font-weight="800">w0 ✓</text>
+            <rect x="276" y="42" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="314" y="64" fill="var(--muted)">w1</text>
+            <rect x="362" y="42" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="400" y="64" fill="var(--muted)">w2</text>
+            <rect x="448" y="42" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="486" y="64" fill="var(--muted)">w3</text>
+            <rect x="534" y="42" width="76" height="36" rx="6" fill="var(--accent)" stroke="var(--accent)" /><text x="572" y="64" fill="var(--bg)" font-weight="800">w4 ✓</text>
+            <rect x="620" y="42" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="658" y="64" fill="var(--muted)">w5</text>
+            <rect x="706" y="42" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="744" y="64" fill="var(--muted)">w6</text>
+            <rect x="792" y="42" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="830" y="64" fill="var(--muted)">w7</text>
+            <rect x="878" y="42" width="76" height="36" rx="6" fill="var(--accent)" stroke="var(--accent)" /><text x="916" y="64" fill="var(--bg)" font-weight="800">w8 ✓</text>
+          </g>
+
+          <!-- Row 2: highest_rest -->
+          <text x="20" y="112" font-size="12.5" font-weight="700" fill="var(--text)" font-family="var(--mono)">highest_rest</text>
+          <text x="20" y="127" font-size="10.5" fill="var(--muted)">top 3 rest_ratio</text>
+          <g font-family="var(--mono)" font-size="11" text-anchor="middle">
+            <rect x="190" y="93" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="228" y="115" fill="var(--muted)">0.22</text>
+            <rect x="276" y="93" width="76" height="36" rx="6" fill="var(--purple)" stroke="var(--purple)" /><text x="314" y="115" fill="var(--bg)" font-weight="800">0.78 ✓</text>
+            <rect x="362" y="93" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="400" y="115" fill="var(--muted)">0.19</text>
+            <rect x="448" y="93" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="486" y="115" fill="var(--muted)">0.31</text>
+            <rect x="534" y="93" width="76" height="36" rx="6" fill="var(--purple)" stroke="var(--purple)" /><text x="572" y="115" fill="var(--bg)" font-weight="800">0.75 ✓</text>
+            <rect x="620" y="93" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="658" y="115" fill="var(--muted)">0.40</text>
+            <rect x="706" y="93" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="744" y="115" fill="var(--muted)">0.11</text>
+            <rect x="792" y="93" width="76" height="36" rx="6" fill="var(--purple)" stroke="var(--purple)" /><text x="830" y="115" fill="var(--bg)" font-weight="800">0.71 ✓</text>
+            <rect x="878" y="93" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="916" y="115" fill="var(--muted)">0.28</text>
+          </g>
+
+          <!-- Row 3: shortest_dur / longest_dur -->
+          <text x="20" y="163" font-size="12.2" font-weight="700" fill="var(--text)" font-family="var(--mono)">shortest_ /</text>
+          <text x="20" y="179" font-size="12.2" font-weight="700" fill="var(--text)" font-family="var(--mono)">longest_dur</text>
+          <g font-family="var(--mono)" font-size="10.8" text-anchor="middle">
+            <rect x="190" y="144" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="228" y="166" fill="var(--muted)">0.50q</text>
+            <rect x="276" y="144" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="314" y="166" fill="var(--muted)">0.25q</text>
+            <rect x="362" y="144" width="76" height="36" rx="6" fill="var(--green)" stroke="var(--green)" /><text x="400" y="166" fill="var(--bg)" font-weight="800">0.05q ✓</text>
+            <rect x="448" y="144" width="76" height="36" rx="6" fill="var(--green)" stroke="var(--green)" /><text x="486" y="166" fill="var(--bg)" font-weight="800">0.06q ✓</text>
+            <rect x="534" y="144" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="572" y="166" fill="var(--muted)">0.50q</text>
+            <rect x="620" y="144" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="658" y="166" fill="var(--muted)">1.00q</text>
+            <rect x="706" y="144" width="76" height="36" rx="6" fill="var(--green)" stroke="var(--green)" /><text x="744" y="166" fill="var(--bg)" font-weight="800">0.08q ✓</text>
+            <rect x="792" y="144" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="830" y="166" fill="var(--muted)">0.50q</text>
+            <rect x="878" y="144" width="76" height="36" rx="6" fill="var(--svg-box)" stroke="var(--border)" /><text x="916" y="166" fill="var(--muted)">0.25q</text>
+          </g>
+        </svg>
+        <p class="diagram-caption">Figure 5 — Window-picking modes in <code>_pick_windows()</code>. Ties always break by smallest <code>window_id</code>. (Bottom row illustrates <code>shortest_dur</code>; <code>longest_dur</code> flips the sign to take the 3 largest <code>max_dur</code>.)</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-top:0;">Tie-Breakers &amp; Fallback Rules</h3>
+          <div class="table-wrap" style="margin-top:8px;">
+            <table>
+              <thead>
+                <tr><th>Case</th><th>Behavior in Code</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>No near-dup pair</td>
+                  <td>Picks <code>sorted(eligible_songs)[:2]</code> and tags note <em>"Fallback (no near-dup pair above threshold)"</em>.</td>
+                </tr>
+                <tr>
+                  <td>Meter ties</td>
+                  <td>Sorts by <code>(mean desc, sum desc)</code> — prefers songs with a higher <em>fraction</em> of 2/4 or 3/4 bars, breaking ties by total bar count.</td>
+                </tr>
+                <tr>
+                  <td>Rest / Duration ties</td>
+                  <td>Breaks ties by lexicographically smallest <code>song_id</code>. Zero/negative durations are ignored when computing <code>min_dur</code> / <code>max_dur</code> (defaults to <code>1.0</code> if none positive).</td>
+                </tr>
+                <tr>
+                  <td>&lt; 4 test songs left</td>
+                  <td>Falls back to <code>sorted(eligible_songs - used_songs)</code> so Bucket 5 still picks 4 songs deterministically.</td>
+                </tr>
+                <tr>
+                  <td><code>split</code> field</td>
+                  <td><code>_add_song</code> records <code>song_windows[sid][0]["split"]</code> assuming song-level splitting; Phase 1 check <code>V4</code> explicitly verifies no song spans multiple splits.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Output Schema: <code>sample_ids.json</code></h3>
+          <div class="code-block" style="margin-top:8px;">
+            <div class="code-head">
+              <span>results/phase0/sample_ids.json</span>
+              <span>Written by L368–L380</span>
+            </div>
+            <pre class="snippet">{
+  <span class="str">"seed"</span>: <span class="num">42</span>,
+  <span class="str">"num_songs"</span>: <span class="num">12</span>,
+  <span class="str">"windows_per_song"</span>: <span class="num">3</span>,
+  <span class="str">"total_windows"</span>: <span class="num">36</span>,
+  <span class="str">"songs"</span>: [
+    {
+      <span class="str">"song_id"</span>: <span class="str">"&lt;md5&gt;"</span>,
+      <span class="str">"category"</span>: <span class="str">"near_duplicate"</span>,
+      <span class="str">"split"</span>: <span class="str">"train"</span>,
+      <span class="str">"num_kept_windows"</span>: <span class="num">18</span>,
+      <span class="str">"window_ids"</span>: [<span class="num">104</span>, <span class="num">113</span>, <span class="num">121</span>],
+      <span class="str">"track_name"</span>: <span class="str">"Vocal"</span>,
+      <span class="str">"track_index"</span>: <span class="num">2</span>,
+      <span class="str">"midi_path"</span>: <span class="str">"/content/lmd_full/..."</span>,
+      <span class="str">"selection_note"</span>: <span class="str">"Interval 5-gram Jaccard=0.8123 with ..."</span>
+    }
+  ]
+}</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 5: CLI main()                                            -->
+    <!-- ================================================================ -->
+    <section id="cli-main">
+      <h2><span class="sec-tag">05</span> CLI Entrypoint <code>main()</code> <span class="fn-badge">src/phase0.py · L383–L408</span></h2>
+      <p class="sec-intro">
+        Lets you run Step 0 straight from a terminal (without opening Jupyter) using <code>python -m src.phase0</code>.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Flag</th><th>Default</th><th>Effect</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>--config</code></td><td><code>config.yaml</code></td><td>YAML config loaded via <code>src.model.load_config</code>.</td></tr>
+            <tr><td><code>--seed</code></td><td><code>None</code> &rarr; <code>config["seed"]</code> (42)</td><td>Overrides the random seed used for Bucket 5 (<code>random_test</code>).</td></tr>
+            <tr><td><code>--results_dir</code></td><td><code>None</code></td><td>Overrides M1–M4 input folder resolution (Step 1 of <code>_resolve_results_dir</code>).</td></tr>
+            <tr><td><code>--output</code></td><td><code>&lt;results_dir&gt;/phase0/sample_ids.json</code></td><td>Custom output JSON path (parent directories created automatically).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cmd-row">
+        <span>PYTHONPATH=. python3 -m src.phase0 --config config.yaml --seed 42</span>
+        <button type="button" class="copy-btn" data-copy="PYTHONPATH=. python3 -m src.phase0 --config config.yaml --seed 42">Copy</button>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 6: tests/test_phase0.py                                  -->
+    <!-- ================================================================ -->
+    <section id="test-phase0">
+      <h2><span class="sec-tag">06</span> Unit Tests: <code>tests/test_phase0.py</code> <span class="fn-badge">115 lines</span></h2>
+      <p class="sec-intro">
+        Constructs a tiny, fully self-contained 14-song synthetic corpus (3 windows per song = 42 windows total) in pytest's <code>tmp_path</code> directory to verify every bucket, quota, and determinism guarantee without touching Google Drive or Lakh MIDI.
+      </p>
+
+      <div class="fixture-grid" aria-label="14 synthetic songs in test_phase0.py">
+        <div class="song-tile cat-dup">
+          <div class="sid"><span>song_00</span><span>train</span></div>
+          <div>Identical contour<br><code>near_duplicate</code></div>
+        </div>
+        <div class="song-tile cat-dup">
+          <div class="sid"><span>song_01</span><span>train</span></div>
+          <div>Identical contour<br><code>near_duplicate</code></div>
+        </div>
+        <div class="song-tile cat-meter">
+          <div class="sid"><span>song_02</span><span>train</span></div>
+          <div>Meter <code>3/4</code><br><code>meter_3_4_or_2_4</code></div>
+        </div>
+        <div class="song-tile cat-meter">
+          <div class="sid"><span>song_03</span><span>train</span></div>
+          <div>Meter <code>3/4</code><br><code>meter_3_4_or_2_4</code></div>
+        </div>
+        <div class="song-tile cat-rest">
+          <div class="sid"><span>song_04</span><span>train</span></div>
+          <div>6/8 rests (75%)<br><code>high_rest</code></div>
+        </div>
+        <div class="song-tile cat-rest">
+          <div class="sid"><span>song_05</span><span>train</span></div>
+          <div>6/8 rests (75%)<br><code>high_rest</code></div>
+        </div>
+        <div class="song-tile cat-dur">
+          <div class="sid"><span>song_06</span><span>train</span></div>
+          <div>dur = <code>0.05q</code> (min)<br><code>extreme_duration</code></div>
+        </div>
+        <div class="song-tile cat-dur">
+          <div class="sid"><span>song_07</span><span>train</span></div>
+          <div>dur = <code>6.0q</code> (max)<br><code>extreme_duration</code></div>
+        </div>
+        <div class="song-tile cat-rand">
+          <div class="sid"><span>song_08..13</span><span>test</span></div>
+          <div>6 normal songs<br>4 picked &rarr; <code>random_test</code></div>
+        </div>
+        <div class="song-tile cat-unused">
+          <div class="sid"><span>(2 left over)</span><span>test</span></div>
+          <div>Not sampled<br>proves disjointness</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Assertions Verified by <code>test_select_phase0_sample_stratified</code></h3>
+        <ul style="margin:8px 0 0; padding-left:20px;">
+          <li><code>out_json.exists()</code> — writes <code>results/phase0/sample_ids.json</code> cleanly.</li>
+          <li><code>p1 == p2</code> — two calls with <code>seed=42</code> return byte-equivalent payloads.</li>
+          <li><code>num_songs == 12</code> and <code>total_windows == 36</code>, with <code>len(set(song_ids)) == 12</code> (zero cross-bucket overlap) and exactly <code>3</code> window IDs per song.</li>
+          <li>Exact bucket counts: <code>random_test: 4</code>, <code>near_duplicate: 2</code>, <code>meter_3_4_or_2_4: 2</code>, <code>high_rest: 2</code>, <code>extreme_duration: 2</code>.</li>
+        </ul>
+        <p style="font-size:13px; color:var(--muted); margin:12px 0 0;">
+          <strong>Note:</strong> The test checks exact category counts and uniqueness, not specific song IDs for Buckets 1–4. You can run it in Colab (or any environment with <code>pytest</code> + <code>pandas</code> + <code>pyarrow</code>) via <code>PYTHONPATH=. pytest -v tests/test_phase0.py</code>.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 7: COMPANION NOTEBOOKS                                   -->
+    <!-- ================================================================ -->
+    <section id="notebooks">
+      <h2><span class="sec-tag">07</span> Companion Phase 0 Notebooks</h2>
+      <p class="sec-intro">
+        Two notebooks drive Step 0 in Google Colab: <code>sync_to_drive.ipynb</code> keeps your Drive copy of the code current, and <code>phase0_explore.ipynb</code> runs the exploration step by step on a CPU runtime.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-top:0;"><code>notebooks/phase0_explore.ipynb</code></h3>
+          <p style="font-size:13.8px; color:var(--muted); margin:4px 0 12px;">
+            Currently contains <strong>3 cells</strong> (Step 0 only), intentionally scoped so you review each Phase 0 step before adding the next.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Cell</th><th>What It Does</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><strong>Markdown</strong></td>
+                  <td>Title banner referencing the Phase 0 roadmap and Step 0 objective.</td>
+                </tr>
+                <tr>
+                  <td><strong>Step 0A</strong></td>
+                  <td>Detects <code>IN_COLAB</code>. On Colab, mounts Drive and copies <code>code_sync/config.yaml</code> and <code>code_sync/src/</code> into fast local <code>/content/mpds/</code>; locally, resolves repo root automatically. Adds <code>LOCAL_ROOT</code> to <code>sys.path</code>.</td>
+                </tr>
+                <tr>
+                  <td><strong>Step 0B</strong></td>
+                  <td>Calls <code>importlib.reload(_p0)</code> so edits are picked up without restarting the kernel, loads <code>config.yaml</code>, invokes <code>_p0.select_phase0_sample(...)</code>, saves <code>sample_ids.json</code>, and displays a 7-column summary DataFrame.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p style="font-size:12.8px; color:var(--muted); margin:12px 0 0;">
+            <strong>Upcoming steps to add after review:</strong> Step 1 (Raw MIDI &amp; audio), Step 2 (<code>music21</code> extraction round-trip), Step 3 (Meter scaling &amp; window map), Step 4 (Side-by-side feature views), Step 5 (Plagiarism copy diffs), Step 6 (Dataset-level histograms).
+          </p>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;"><code>notebooks/sync_to_drive.ipynb</code></h3>
+          <p style="font-size:13.8px; color:var(--muted); margin:4px 0 12px;">
+            Populates <code>/content/drive/MyDrive/mpds/code_sync</code> with <code>config.yaml</code>, <code>src/</code>, and <code>tests/</code> before running Colab notebooks.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Cell</th><th>Method &amp; Behavior</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><strong>Cell 1</strong></td>
+                  <td>Mounts Google Drive and creates <code>/content/drive/MyDrive/mpds/code_sync</code>.</td>
+                </tr>
+                <tr>
+                  <td><strong>Cell 2</strong><br><span class="chip done">Recommended</span></td>
+                  <td><strong>GitHub sync:</strong> shallow-clones <code>mpds-replication</code> (<code>--depth 1 --branch main</code>) into <code>/content/_mpds_repo_tmp</code>, copies <code>config.yaml</code>, <code>src/</code>, and <code>tests/</code> into <code>code_sync/</code>, then deletes the temp clone.</td>
+                </tr>
+                <tr>
+                  <td><strong>Cell 3</strong></td>
+                  <td><strong>Direct upload:</strong> uses <code>google.colab.files.upload()</code> for a <code>.zip</code> or single files. Auto-routes <code>screen_lmd.py</code>, <code>extract.py</code>, <code>segment.py</code>, <code>plagiarize.py</code>, <code>render.py</code>, <code>pairs.py</code> into <code>src/data/</code>, <code>test_*.py</code> into <code>tests/</code>, and other <code>.py</code> files into <code>src/</code>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout alert" style="margin:12px 0 0; font-size:13px;">
+            <strong class="c-title"><span aria-hidden="true">✕</span> VS Code Colab Extension Caveat</strong>
+            <code>google.colab.files.upload()</code> (Cell 3) raises an error outside a browser Colab session. Use <strong>Cell 2 (GitHub Sync)</strong> when driving Colab from VS Code.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 8: RUN CHECKLIST                                         -->
+    <!-- ================================================================ -->
+    <section id="run-checklist">
+      <h2><span class="sec-tag">08</span> Step 0 Execution &amp; Review Checklist</h2>
+      <p class="sec-intro">
+        Follow this sequence to run Phase 0 Step 0 on a free Colab CPU runtime and verify the 12 sampled songs before building Steps 1–2.
+      </p>
+
+      <div class="card">
+        <div class="cmd-row">
+          <span>python3 -m py_compile MPD-S/src/phase0.py MPD-S/tests/test_phase0.py</span>
+          <button type="button" class="copy-btn" data-copy="python3 -m py_compile MPD-S/src/phase0.py MPD-S/tests/test_phase0.py">Copy</button>
+        </div>
+        <div class="cmd-row">
+          <span>PYTHONPATH=. pytest -v tests/test_phase0.py</span>
+          <button type="button" class="copy-btn" data-copy="PYTHONPATH=. pytest -v tests/test_phase0.py">Copy</button>
+        </div>
+
+        <ul class="checklist" id="stepChecklist">
+          <li><label><input type="checkbox" data-key="c1" /><span>Commit and push updated <code>src/phase0.py</code> (and <code>tests/test_phase0.py</code>) to <code>origin/main</code>.</span></label></li>
+          <li><label><input type="checkbox" data-key="c2" /><span>Open <code>notebooks/sync_to_drive.ipynb</code> on Colab CPU and run <strong>Cell 1</strong> + <strong>Cell 2</strong> to refresh <code>code_sync/</code>.</span></label></li>
+          <li><label><input type="checkbox" data-key="c3" /><span>Open <code>notebooks/phase0_explore.ipynb</code> and run <strong>Step 0A</strong> then <strong>Step 0B</strong>.</span></label></li>
+          <li><label><input type="checkbox" data-key="c4" /><span>Inspect the 12-row DataFrame: verify <code>near_duplicate</code> pair looks plausible, <code>meter_3_4_or_2_4</code> songs really use 2/4 or 3/4, <code>high_rest</code> sits near 0.80, and <code>random_test</code> songs are all in <code>split=test</code>.</span></label></li>
+          <li><label><input type="checkbox" data-key="c5" /><span>Confirm <code>results/phase0/sample_ids.json</code> is saved on Drive, then proceed to implementing Phase 0 Steps 1–2 (raw MIDI inspection + round-trip check).</span></label></li>
+        </ul>
+      </div>
+    </section>
+
+    <footer>
+      Generated for the <strong>MPD-S Replication</strong> repository (<code>docs/phase0_guide.html</code>). Documents <code>src/phase0.py</code> (L1–L408), <code>tests/test_phase0.py</code> (L1–L115), <code>notebooks/phase0_explore.ipynb</code>, and <code>notebooks/sync_to_drive.ipynb</code>. All SVG diagrams and interactive demos run 100% locally with zero external dependencies.
+    </footer>
+  </div>
+
+  <script>
+    // ---- Two-state color-scheme toggle (reverts to system when matching OS) ----
+    (function () {
+      const KEY = "phase0-guide-color-scheme";
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      const btn = document.getElementById("themeToggle");
+      const mql = window.matchMedia("(prefers-color-scheme: dark)");
+
+      function currentRendered() {
+        if (meta.content === "dark" || meta.content === "light") return meta.content;
+        return mql.matches ? "dark" : "light";
+      }
+
+      btn.addEventListener("click", () => {
+        const target = currentRendered() === "dark" ? "light" : "dark";
+        const system = mql.matches ? "dark" : "light";
+        if (target === system) {
+          meta.content = "light dark";
+          try { localStorage.removeItem(KEY); } catch (_) {}
+        } else {
+          meta.content = target;
+          try { localStorage.setItem(KEY, target); } catch (_) {}
+        }
+      });
+
+      window.addEventListener("storage", (e) => {
+        if (e.key === KEY) {
+          meta.content = e.newValue ?? "light dark";
+        }
+      });
+    })();
+
+    // ---- Interactive pitch-interval 5-gram playground ----
+    (function () {
+      const baseMelody = [60, 62, 64, -1, 65, 67, 69, 67];
+      const names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+      const midiName = (m) => `${names[((m % 12) + 12) % 12]}${Math.floor(m / 12) - 1}`;
+
+      let shift = 0;
+      const includeRest = document.getElementById("pgIncludeRest");
+      const shiftBtns = document.querySelectorAll(".pg-btn[data-shift]");
+
+      const elRaw = document.getElementById("pgRaw");
+      const elFiltered = document.getElementById("pgFiltered");
+      const elIntervals = document.getElementById("pgIntervals");
+      const elGrams = document.getElementById("pgGrams");
+
+      function render() {
+        const raw = includeRest.checked
+          ? baseMelody.map((p) => (p < 0 ? -1 : p + shift))
+          : baseMelody.filter((p) => p >= 0).map((p) => p + shift);
+
+        elRaw.innerHTML = raw
+          .map((p) =>
+            p < 0
+              ? `<span class="tok rest">−1 (rest)</span>`
+              : `<span class="tok ${shift !== 0 ? "shifted" : ""}">${p} <small>(${midiName(p)})</small></span>`
+          )
+          .join("");
+
+        const pitched = raw.filter((p) => p >= 0);
+        elFiltered.innerHTML = pitched
+          .map((p) => `<span class="tok ${shift !== 0 ? "shifted" : ""}">${p}</span>`)
+          .join("");
+
+        const intervals = [];
+        for (let i = 0; i < pitched.length - 1; i++) {
+          intervals.push(pitched[i + 1] - pitched[i]);
+        }
+        elIntervals.innerHTML = intervals
+          .map((d) => `<span class="tok interval">${d > 0 ? "+" + d : d}</span>`)
+          .join("");
+
+        const grams = new Set();
+        for (let i = 0; i <= intervals.length - 5; i++) {
+          grams.add("(" + intervals.slice(i, i + 5).join(", ") + ")");
+        }
+        elGrams.innerHTML = Array.from(grams)
+          .map((g) => `<span class="tok gram">${g}</span>`)
+          .join("");
+      }
+
+      shiftBtns.forEach((b) => {
+        b.addEventListener("click", () => {
+          shift = Number(b.dataset.shift);
+          shiftBtns.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+          render();
+        });
+      });
+      includeRest.addEventListener("change", render);
+      render();
+    })();
+
+    // ---- Copy command buttons ----
+    document.querySelectorAll(".copy-btn[data-copy]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const text = btn.getAttribute("data-copy");
+        try {
+          await navigator.clipboard.writeText(text);
+          const orig = btn.textContent;
+          btn.textContent = "Copied!";
+          setTimeout(() => { btn.textContent = orig; }, 1400);
+        } catch (_) {
+          btn.textContent = "Select & copy";
+        }
+      });
+    });
+
+    // ---- Persist checklist state locally ----
+    (function () {
+      const STORE = "phase0-guide-checks";
+      let state = {};
+      try { state = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (_) {}
+      document.querySelectorAll("#stepChecklist input[data-key]").forEach((cb) => {
+        const k = cb.dataset.key;
+        if (state[k]) cb.checked = true;
+        cb.addEventListener("change", () => {
+          state[k] = cb.checked;
+          try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (_) {}
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
