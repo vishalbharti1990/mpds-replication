@@ -1,0 +1,124 @@
+# Phase 2 roadmap: which methods survive harder edits?
+
+Dec 26, 2026 · @VISHAL BHARTI
+
+## Goal
+
+Phase 2 finds out which methods still identify the original when the copying gets harder, and why the CNN falls behind.
+
+It is finished when both statements can be completed with evidence:
+
+- “These methods survive key changes, changed notes and partial copies; these do not.”
+- “The CNN falls behind mainly because of the duplicates, the training pairs or the picture input.” If the runs cannot separate these, say so.
+
+## Starting point from Phase 1
+
+Edit distance finds the original 96.96% of the time and the CNN 83.26%, a gap of 13.7 points (95% interval 12.0 to 15.4). Phase 2 has to deal with four things Phase 1 left open:
+
+- **Duplicates:** 999 of 5,112 test windows match training music.
+- **Easy edits:** copies only delete or rearrange existing notes.
+- **One CNN training run:** seed 42, in low precision (bf16).
+- **Two differences at once:** the methods differ in what they read and in how they compare.
+
+## Steps at a glance
+
+Only steps 3 and 5 need a GPU. Do not start a step until the one before it has passed its checkpoint.
+
+| Step | Question | GPU | Checkpoint before moving on |
+| --- | --- | --- | --- |
+| 0. Clean the data | Does the Phase 1 result hold without duplicates? | No | No matches left between splits; at least 200 test songs and 3,000 windows |
+| 1. Study the CNN’s mistakes | Does it pick lookalikes? | No | Mistakes counted for both methods |
+| 2. Build harder copies | Do the edits do what their labels say? | No | Two examples per condition checked by eye; predictions written |
+| 3. Score every method | Who survives which edit? | About 1 hour (A100) | Control condition agrees with the step 0 baseline |
+| 4. Vary the pool size | How much does the test change the score? | No | Both methods scored on the same pools |
+| 5. Retrain | Duplicates, training pairs or picture? | Most of the budget | Model 1 trains normally before the others start |
+| 6. Close out | What can Paper 1 claim? | No | Summary, decision log and commit done |
+
+## Step 0: Clean the data
+
+Remove duplicate songs once, and use the clean data everywhere afterwards. The original data and Phase 1 results stay untouched.
+
+- **Duplicate songs:** at least 50% of the smaller song’s windows match the other song. Counts at 30% and 70% are reported too.
+- **Match:** at least 90% similar on notes and lengths or on pitch steps, with 8 or more notes in both windows.
+- **Which copy stays:** training first, then validation, then test. No song changes split, so the current CNN has not trained on any remaining test music.
+- **Label check:** count how many “not a copy” training pairs were really the same music.
+- **New baseline:** rescore the light edits on the clean test set. Phase 2 scores are compared with this, not with 96.96% and 83.26%.
+
+## Step 1: Study the CNN’s mistakes
+
+Look at every query where the CNN ranked a wrong window first, on the clean test set. Report how many wrong picks come from the same song, how many share four bars with the original, and how similar they are to it. Do the same for edit distance.
+
+Many lookalike picks would support the idea that its training non-copies were too easy.
+
+## Step 2: Build harder copies
+
+Use 1,000 test windows with at least 8 notes, spread across songs. The same windows are used in all 13 conditions.
+
+| Condition | Levels | Count |
+| --- | --- | --- |
+| Control (existing light edits) | 1 | 1 |
+| Key change | 2 or 5 semitones | 2 |
+| Pitch change | 10%, 25%, 50% of notes | 3 |
+| Rhythm change | 10%, 25%, 50% of notes | 3 |
+| Partial copy inside another song | 2, 4, 6 bars | 3 |
+| Combined | 5-semitone key change plus 25% pitch change | 1 |
+
+## Step 3: Score every method
+
+Each method searches all clean test originals. Report top-1 averaged over ties, with 95% intervals resampled by song.
+
+- Edit distance, 3-grams and best-section matching, each on exact pitches and on pitch steps
+- The current CNN in full precision, unchanged
+
+## Step 4: Vary the pool size
+
+Score edit distance and the CNN at pools of 10, 100, 1,000 and all, using the light edits and the same candidates for both. This shows how far the choice of test alone can move a result.
+
+## Step 5: Retrain, one change at a time
+
+Each model differs from the one it is compared with in one way, so any difference has a clear cause.
+
+| Model | Reads | Copies | Non-copies | Compare with | Tests | Priority |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1a | Pictures | Light | Random | Current CNN | Duplicates in training (same seed, bf16) | Must |
+| 1 | Pictures | Light | Random | 1a | Precision, and variation across 3 seeds | Must |
+| 1b | Pictures | Light | Lookalikes | 1 | Easy non-copies | Must |
+| 2 | Pictures | Harder | Lookalikes | 1b | Easy copies | Must |
+| 3 | Notes | Light | Random | 1 | Picture input, simple training | Optional |
+| 4 | Notes | Harder | Lookalikes | 2 | Picture input, hard training | Optional |
+
+From model 1 onwards, train in full precision. Use three seeds for every model behind a claim. Models 3 and 4 need a new network and can move to Chapter 2.
+
+### What to do after step 3
+
+| If step 3 shows | Then |
+| --- | --- |
+| The CNN and edit distance both collapse | Run all the “must” models |
+| A simple method survives everything | Still run model 1 with three seeds; the rest matter less for Paper 1 |
+| The CNN holds up better than edit distance | Check for a bug before spending more GPU time |
+
+## Step 6: Close out
+
+Write the Phase 2 summary from saved result files, record the known limits, commit, then update the slides and write-up once.
+
+## Predictions
+
+Write your own before scoring. Claude’s guesses are here for comparison.
+
+| Question | Claude’s guess | Your guess | Result |
+| --- | --- | --- | --- |
+| CNN on the clean test set | 85 to 87% |  |  |
+| Key change | Exact pitches fail; pitch steps barely drop; CNN drops sharply |  |  |
+| Partial copy | Best-section matching wins; CNN drops sharply |  |  |
+| Wrong labels in training | Well under 1% |  |  |
+
+## Risks
+
+- **Too few songs after cleaning.** Below 200 songs or 3,000 windows, stop and decide whether to add unused Lakh songs to the test set only.
+- **Broken edits.** Phase 1 found 12 mislabeled copies caused by a silent fallback. The new edit code must fail loudly instead.
+- **Training cost.** The time per training run is not confirmed yet. Time model 1a first, then decide how many models and seeds fit.
+- **Changing rules after seeing scores.** Cutoffs and predictions go in the decision log before each run.
+
+## Not in Phase 2
+
+Real plagiarism cases belong to Chapter 3, and a new detection method to Chapter 2.
