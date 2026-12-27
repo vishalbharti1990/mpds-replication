@@ -62,8 +62,8 @@ MPD-S/
    CPU-only visual and audio audit of 12 stratified songs (36 windows) plus full-dataset statistics (`notebooks/phase0_explore.ipynb`, [`docs/phase0_notes.md`](docs/phase0_notes.md), [`docs/phase0_guide.html`](docs/phase0_guide.html)). Key findings: `73.91%` of tokens change from `0.01q → 0.1q`, `122` test windows have exact `ed=0` twins from another `song_id`, `gen_transfer` ignores `k` (flat `12/12/12/12`), and Song 8 (`d5238983e5`) matched `44/123` (`35.77%`) notes due to odd-meter overflows.
 3. **Phase 1 — Validation & Robustness Audits (`P1-A–P1-P`) — Closed (Dec 26, 2026):**
    No CNN retraining. Fixed evaluation to exact `fp32` with TF32 off (`eval_ranking_fp32.json`), saved the raw `5,112×5,112` score matrix (`e1_fp32_scores.npy`, 4/4 checks passed), tested baseline timing-precision parity (`A–D`) and rest removal (`E`), audited train↔test duplicates (`999/5,112` flagged), completed manual checks (`8/10` dup songs clearly same, `2` unsure; `3/3` hand-counted queries match code), and ran the edit-label mismatch audit (`12/5,112 = 0.23%`).
-4. **Phase 2 — Post-Validation Extensions — Next:**
-   Open items carried into Phase 2: single CNN training seed (`seed=42`) and `bf16` training, plus optional transposition invariance, deduplicated splits, and `E5 k=9..12`. See [`docs/roadmap/roadmap.md`](docs/roadmap/roadmap.md).
+4. **Phase 2 — Which methods survive harder edits? — Under way:**
+   Steps 0 (duplicate-free data) and 1 (the CNN's mistakes) are finished. On the clean test set (`3,929` windows), edit distance finds the exact window `98.12%` of the time and the CNN `85.88%`; counting any window of the right song, `99.58%` and `96.69%`. The single CNN training seed and `bf16` training are still open. See [`docs/phase2_summary.md`](docs/phase2_summary.md) and [`docs/roadmap/roadmap.md`](docs/roadmap/roadmap.md).
 
 ## Headline Results (`n = 5,112` Song-Level Test Pool)
 

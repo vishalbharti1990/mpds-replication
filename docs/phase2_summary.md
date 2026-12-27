@@ -22,9 +22,9 @@ Edit distance still beats the CNN on duplicate-free test data.
 
 | Test set | Songs / windows | Edit distance | CNN | Gap, points |
 | --- | --- | --- | --- | --- |
-| Original (Phase 1) | 327 / 5,112 | ____ | ____ | ____ |
-| **Clean version 2 (main)** | 262 / 3,929 | **99.58%** (99.37 to 99.76) | **96.69%** (96.06 to 97.30) | **2.89** (____) |
-| Clean version 1 (sensitivity check) | 255 / 3,800 | ____ | ____ | ____ |
+| Original (Phase 1) | 327 / 5,112 | 98.36% (97.42 to 99.15) | 94.41% (93.03 to 95.70) | 3.96 (3.06 to 4.98) |
+| **Clean version 2 (main)** | 262 / 3,929 | **99.58%** (99.37 to 99.76) | **96.69%** (96.06 to 97.30) | **2.88** (2.30 to 3.50) |
+| Clean version 1 (sensitivity check) | 255 / 3,800 | 99.57% (99.37 to 99.76) | 96.84% (96.22 to 97.43) | 2.73 (2.14 to 3.34) |
 
 - **Duplicates do not explain the gap.** 200 random sets of whole songs from the original test set, the same size as version 2, give a gap of 13.36 on average (range 11.94 to 14.61). The clean gap of 12.24 is inside that range.
 - **Edit distance** on the clean set (98.12%) is also inside the random range (mean 97.29%, range 96.45 to 98.26).
@@ -48,10 +48,12 @@ Tie rate: edit distance 0.81%, CNN 1.86%.
 
 | Edit | Edit distance | CNN | Gap, points (95% interval) |
 | --- | --- | --- | --- |
-| remove | ____ | ____ | ____ |
-| reverse | ____ | ____ | ____ |
-| switch | ____ | ____ | ____ |
-| transfer | ____ | ____ | ____ |
+| remove | 100.00% | 93.50% | 6.50 (4.85 to 8.31) |
+| reverse | 100.00% | 99.31% | 0.69 (0.28 to 1.22) |
+| switch | 100.00% | 99.09% | 0.91 (0.40 to 1.53) |
+| transfer | 98.26% | 94.67% | 3.59 (2.30 to 5.18) |
+
+On the right-song score the gap is much smaller on every test set, and it is largest for `remove` and `transfer`. Edit distance is still ahead. On the original test set, the same music under another song ID counts as wrong.
 
 ### The duplicate rule
 
@@ -198,5 +200,6 @@ In most CNN mistakes the true original overlaps the copy more than the wrong pic
 | `notebooks/phase2.ipynb` | All step 0 cells and outputs |
 | `src/dedup.py`, `src/dedup_v2.py` | Duplicate removal and version comparison |
 | `results/phase2/step1/` (Drive) | Step 1 results, report and piano rolls |
+| `results/phase2/right_song/` (Drive) | Both scores on the original and clean test sets |
 | `src/study_mistakes.py`, `src/right_song.py` | Step 1, and the two scores |
 | [Step 0 plan](roadmap/phase2_step0_plan.md) | Rules and definitions |

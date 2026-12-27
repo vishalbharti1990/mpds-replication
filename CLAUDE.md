@@ -2,7 +2,7 @@
 
 PhD research project. We replicated "Music Plagiarism Detection Based on a Siamese CNN" (MPD-S; Park et al., HCIS 2022), then found that a simple edit distance beats the CNN. The work is now a study of how the test setup changes which method wins. Paper 1 targets ISMIR 2027.
 
-**Status (Dec 26, 2026):** Phases 0 and 1 are finished and frozen. Phase 2 step 0 (duplicate-free data) is built. The plan is in `docs/roadmap/Phase 2 roadmap.md`.
+**Status (Dec 26, 2026):** Phases 0 and 1 are finished and frozen. Phase 2 steps 0 (duplicate-free data) and 1 (the CNN's mistakes) are finished; the findings are in `docs/phase2_summary.md`. Step 2 is next. The plan is in `docs/roadmap/Phase 2 roadmap.md`.
 
 **Main dataset from now on:** clean version 2, `results/phase2/step0_v2/clean_v2/`. Version 1, `results/phase2/step0/clean_v1/`, is a sensitivity check. Version 2 adds one rule: pitch-step matches need at least 3 different pitches in both windows. It was added after seeing version 1 scores, because of false links, and is the last change to the duplicate rule.
 
@@ -36,6 +36,7 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | --- | --- |
 | `docs/decision_log.md` | Every decision and why it was made |
 | `docs/roadmap/Phase 2 roadmap.md` | The current plan |
+| `docs/phase2_summary.md` | Phase 2 results so far |
 | `docs/roadmap/phase2_step0_plan.md` | Rules and definitions for the clean data |
 | `notebooks/phase2.ipynb` | Phase 2 notebook |
 | `src/dedup.py`, `src/dedup_v2.py` | Duplicate removal, and version 1 vs version 2 comparison |
@@ -61,7 +62,7 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `results/phase2/step0_v2/` | Clean data version 2 (main) and its results |
 | `results/phase2/step0/` | Clean data version 1 (sensitivity check) and its results |
 | `results/phase2/step1/` | Phase 2 step 1 outputs |
-| `results/phase2/right_song/` | Both scores on all test sets (made when cell 29 runs) |
+| `results/phase2/right_song/` | Both scores on all test sets (cell 29) |
 
 ## The experiment
 
@@ -97,6 +98,8 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 - CNN by pool size, seeded top-1: 10 = 99.84%, 100 = 98.88%, 1,000 = 93.94%, all = 83.31%. Averaged over ties, all = 83.26%; the smaller pools were only scored seeded. Pair accuracy is 99.68%.
 - By edit, edit distance vs CNN: remove 98.61 / 76.95, reverse 98.64 / 83.94, switch 98.95 / 88.51, transfer 91.48 / 83.50.
 
+Right song, added in Phase 2 (`results/phase2/right_song/`): full test set 98.36% (edit distance) and 94.41% (CNN), gap 3.96 (3.06 to 4.98). On clean version 2: 99.58% and 96.69%, gap 2.88 (2.30 to 3.50).
+
 Say "edit distance beats our trained CNN on light synthetic edits". Do not say it beats CNNs in general or works on real plagiarism cases. Neither has been tested.
 
 ## Known problems
@@ -114,3 +117,5 @@ Say "edit distance beats our trained CNN on light synthetic edits". Do not say i
 ## Untested ideas about why the CNN loses
 
 Treat these as hypotheses: it reads pixels instead of notes, its non-copies were too easy, it was never trained to rank, or duplicates in training put wrong labels in its data. Phase 2 steps 0, 1 and 5 test them.
+
+So far: step 0 found that duplicates do not explain the gap. Step 1 found that most CNN mistakes are lookalikes from the same song (77.89%, about the same share as edit distance's mistakes). It does not show the cause.

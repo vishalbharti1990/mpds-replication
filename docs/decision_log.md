@@ -275,13 +275,15 @@ All D1–D19 defaults are encoded in `config.yaml`.
 - **Right song:** any window from the query's song counts as correct, averaged over ties.
 - **From now on** every result reports both **exact window** (as before) and **right song**. Exact window stays as it was.
 - **Why it was added:** step 1 showed that 77.89% of the CNN's wrong picks are from the same song. It was chosen after seeing that, so it is not a prediction-tested score.
-- **To compute** (cell 29, saved in `results/phase2/right_song/`): right-song gap intervals, scores by edit type, and the original Phase 1 test set. Phase 1 files are not changed.
+- **Computed** with cell 29 and saved in `results/phase2/right_song/`. The exact-window scores there matched the earlier ones on all three test sets. Earlier files unchanged: PASS.
 
 | Right-song result | Value |
 | --- | --- |
-| Version 2 gap, points (95% CI) | ____ |
-| Version 1: edit distance / CNN / gap | ____ / ____ / ____ |
-| Original test set: edit distance / CNN / gap | ____ / ____ / ____ |
+| Version 2 gap, points (95% CI) | 2.88 (2.30 to 3.50) |
+| Version 1: edit distance / CNN / gap | 99.57% (99.37 to 99.76) / 96.84% (96.22 to 97.43) / 2.73 (2.14 to 3.34) |
+| Original test set: edit distance / CNN / gap | 98.36% (97.42 to 99.15) / 94.41% (93.03 to 95.70) / 3.96 (3.06 to 4.98) |
+| Version 2 by edit, edit distance / CNN: remove, reverse, switch, transfer | 100.00 / 93.50, 100.00 / 99.31, 100.00 / 99.09, 98.26 / 94.67 |
+| Version 2 by edit, gap (95% CI): remove, reverse, switch, transfer | 6.50 (4.85 to 8.31), 0.69 (0.28 to 1.22), 0.91 (0.40 to 1.53), 3.59 (2.30 to 5.18) |
 
 ### Step 5: lookalike non-copies (decided Dec 26, 2026, before any retraining)
 - Model 1b's lookalike non-copies come from **different songs only**, and never from listed matches (`results/phase2/step0_v2/matches.parquet`). Models 2 and 4 use the same rule.

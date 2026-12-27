@@ -2,7 +2,7 @@
 
 This index links the completed baseline replication with the detailed roadmap for each phase.
 
-**Status (Dec 26, 2026):** Phases 0 and 1 are complete. Phase 2 is next, starting at step 0.
+**Status (Dec 26, 2026):** Phases 0 and 1 are complete. Phase 2 is under way: steps 0 and 1 are finished, and step 2 is next.
 
 ## Completed Baseline Replication (`M0–M10`, `E0–E7`)
 - [x] Full module suite (`src/`) and unit tests (`tests/`), verified end-to-end with `E0`.
@@ -20,9 +20,9 @@ This index links the completed baseline replication with the detailed roadmap fo
    - Final numbers: `results/phase1/phase1_summary.md` on Drive, with a copy in [`docs/phase1_summary.md`](../phase1_summary.md).
 
 ## Active Phase
-3. **[Phase 2: Which Methods Survive Harder Edits?](./Phase%202%20roadmap.md)** *(Next: step 0, CPU-only)*
-   - Step 0: remove duplicate songs and set a new baseline
-   - Step 1: study the CNN's mistakes
+3. **[Phase 2: Which Methods Survive Harder Edits?](./Phase%202%20roadmap.md)** *(Under way; [summary so far](../phase2_summary.md))*
+   - Step 0: remove duplicate songs and set a new baseline *(done)*
+   - Step 1: study the CNN's mistakes *(done)*
    - Step 2: build harder copies (key, pitch, rhythm, partial, combined)
    - Step 3: score every method (GPU, about 1 hour)
    - Step 4: vary the pool size
