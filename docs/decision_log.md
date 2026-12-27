@@ -251,3 +251,40 @@ All D1–D19 defaults are encoded in `config.yaml`.
 - **Predictions:** not recorded.
 - **Note:** item 3 and the lookalike rank are close to circular for edit distance, whose picks are chosen by the same measure.
 
+**Step 1 results (from the notebook output, Dec 26, 2026).** Rebuilt scores matched version 2 (98.12% and 85.88%, 3,929 windows). Earlier files unchanged: PASS.
+
+| Result | CNN | Edit distance |
+| --- | --- | --- |
+| Mistakes (clear losses + ties) | 588 (520 + 68), 14.97% | 86 (61 + 25), 2.19% |
+| Wrong pick from the same song (random: 0.49%) | 77.89% | 79.07% |
+| Of those, sharing 4 bars | 9.24% | 21.32% |
+| Similarity of pick to true original / random wrong window | 0.555 / 0.025 | 0.610 / 0.027 |
+| Lookalike median rank; top 1%; top 10% | 2; 76.36%; 92.69% | 1; 84.26%; 92.82% |
+| True original: tied 1st / 2nd / 3rd-5th / 6th-10th / lower | 68 / 303 / 124 / 41 / 52 | 25 / 36 / 9 / 2 / 14 |
+| Right-song top-1 (95% CI) | 96.69% (96.06 to 97.30) | 99.58% (99.37 to 99.76) |
+| Mistake rate: remove / reverse / switch / transfer | 20.12 / 14.89 / 9.71 / 15.26% | 0.31 / 0.00 / 0.20 / 8.46% |
+| Mistake rate: 1-7 / 8-15 / 16-30 / 31-45 / 46+ notes | 40.32 / 18.59 / 11.29 / 13.79 / 19.30% | 10.22 / 4.76 / 1.45 / 1.59 / 0.54% |
+| Mistake rate: 1-2 / 3+ different pitches | 33.87 / 14.35% | 4.84 / 2.10% |
+| Mislabeled copies among mistakes (10 in the test set) | 2 | 0 |
+
+- **Who gets what wrong:** both 37, only the CNN 551, only edit distance 49, neither 3,292.
+- **Picture overlap on CNN mistakes:** true original 0.608, top wrong pick 0.494; the pick overlaps more in 12.41% and equally in 16.33%.
+- **Picture overlap where the CNN is right:** true original 0.690, top wrong pick 0.255; more in 2.48%, equal in 0.48%.
+
+### Second score: right song (added Dec 26, 2026, AFTER seeing step 1 results)
+- **Right song:** any window from the query's song counts as correct, averaged over ties.
+- **From now on** every result reports both **exact window** (as before) and **right song**. Exact window stays as it was.
+- **Why it was added:** step 1 showed that 77.89% of the CNN's wrong picks are from the same song. It was chosen after seeing that, so it is not a prediction-tested score.
+- **To compute** (cell 29, saved in `results/phase2/right_song/`): right-song gap intervals, scores by edit type, and the original Phase 1 test set. Phase 1 files are not changed.
+
+| Right-song result | Value |
+| --- | --- |
+| Version 2 gap, points (95% CI) | ____ |
+| Version 1: edit distance / CNN / gap | ____ / ____ / ____ |
+| Original test set: edit distance / CNN / gap | ____ / ____ / ____ |
+
+### Step 5: lookalike non-copies (decided Dec 26, 2026, before any retraining)
+- Model 1b's lookalike non-copies come from **different songs only**, and never from listed matches (`results/phase2/step0_v2/matches.parquet`). Models 2 and 4 use the same rule.
+- **Why:** a repeated section of the same song should not be taught as "not a copy".
+- **Known before deciding:** most CNN mistakes are same-song picks (step 1), so these non-copies do not target them directly.
+

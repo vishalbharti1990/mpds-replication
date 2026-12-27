@@ -14,6 +14,7 @@ PhD research project. We replicated "Music Plagiarism Detection Based on a Siame
 - Put reusable code in `src/`. Keep notebook cells short and safe to rerun. Phase 2 uses a new notebook, `phase2.ipynb`.
 - Fix cutoffs and predictions in `docs/decision_log.md` before a run. Do not change them after seeing scores.
 - Do not ask the user for predictions. In the decision log, write "not recorded".
+- Report two scores everywhere: **exact window** and **right song** (any window from the correct song counts). Right song was added after seeing step 1 results.
 - Do not start GPU work or training without asking. Save after each condition so a disconnect loses nothing.
 - Explain things in short, plain language.
 - Commit only when the user asks.
@@ -46,6 +47,7 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `src/eval_ranking.py` | Ranking, ties, pool sizes |
 | `src/check_rest_and_duplicates.py` | Rest and duplicate checks from Phase 1 |
 | `src/study_mistakes.py` | Phase 2 step 1: the mistakes of both methods |
+| `src/right_song.py` | Exact-window and right-song scores on all test sets |
 
 **On Google Drive only**
 
@@ -58,7 +60,8 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `results/phase1/e1_fp32_rows.csv` | Row order for that score matrix |
 | `results/phase2/step0_v2/` | Clean data version 2 (main) and its results |
 | `results/phase2/step0/` | Clean data version 1 (sensitivity check) and its results |
-| `results/phase2/step1/` | Phase 2 step 1 outputs (made when the step 1 cells run) |
+| `results/phase2/step1/` | Phase 2 step 1 outputs |
+| `results/phase2/right_song/` | Both scores on all test sets (made when cell 29 runs) |
 
 ## The experiment
 

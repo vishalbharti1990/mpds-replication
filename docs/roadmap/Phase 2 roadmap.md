@@ -11,6 +11,15 @@ It is finished when both statements can be completed with evidence:
 - “These methods survive key changes, changed notes and partial copies; these do not.”
 - “The CNN falls behind mainly because of the duplicates, the training pairs or the picture input.” If the runs cannot separate these, say so.
 
+## Two scores
+
+Every result reports both:
+
+- **Exact window:** the true original must come first.
+- **Right song:** any window from the correct song counts. Added after seeing step 1 results.
+
+Both are averaged over ties, with 95% intervals by song.
+
 ## Starting point from Phase 1
 
 Edit distance finds the original 96.96% of the time and the CNN 83.26%, a gap of 13.7 points (95% interval 12.0 to 15.4). Phase 2 has to deal with four things Phase 1 left open:
@@ -70,7 +79,7 @@ Use 1,000 test windows with at least 8 notes, spread across songs. The same wind
 
 ## Step 3: Score every method
 
-Each method searches all clean test originals. Report top-1 averaged over ties, with 95% intervals resampled by song.
+Each method searches all clean test originals. Report both scores, exact window and right song, with 95% intervals resampled by song.
 
 - Edit distance, 3-grams and best-section matching, each on exact pitches and on pitch steps
 - The current CNN in full precision, unchanged
@@ -91,6 +100,8 @@ Each model differs from the one it is compared with in one way, so any differenc
 | 2 | Pictures | Harder | Lookalikes | 1b | Easy copies | Must |
 | 3 | Notes | Light | Random | 1 | Picture input, simple training | Optional |
 | 4 | Notes | Harder | Lookalikes | 2 | Picture input, hard training | Optional |
+
+**Lookalike non-copies (models 1b, 2 and 4):** taken from different songs only, and never from listed matches. Other sections of the same song are left out, because a repeated section should not be taught as "not a copy".
 
 From model 1 onwards, train in full precision. Use three seeds for every model behind a claim. Models 3 and 4 need a new network and can move to Chapter 2.
 

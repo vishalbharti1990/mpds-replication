@@ -1,8 +1,8 @@
 # Phase 2 Summary: which methods survive harder edits?
 
-**Status (Dec 26, 2026):** step 0 is finished. Steps 1 to 6 have not started.
+**Status (Dec 26, 2026):** steps 0 and 1 are finished. Steps 2 to 6 have not started.
 
-All scores are **expected top-1, averaged over ties**, on light synthetic edits. Intervals are 95%, from 2,000 bootstrap resamples by song, seed 42. The plan is in [Phase 2 roadmap](<roadmap/Phase 2 roadmap.md>) and every decision is in the [decision log](decision_log.md).
+All scores are **expected top-1, averaged over ties**, on light synthetic edits. Two scores are reported: **exact window** (the true original comes first) and **right song** (any window from the correct song counts). Right song was added after seeing step 1 results. Where a table shows one score, it is exact window. Intervals are 95%, from 2,000 bootstrap resamples by song, seed 42. The plan is in [Phase 2 roadmap](<roadmap/Phase 2 roadmap.md>) and every decision is in the [decision log](decision_log.md).
 
 ## Step 0: clean the data
 
@@ -10,11 +10,21 @@ All scores are **expected top-1, averaged over ties**, on light synthetic edits.
 
 Edit distance still beats the CNN on duplicate-free test data.
 
+**Exact window**
+
 | Test set | Songs / windows | Edit distance | CNN | Gap, points |
 | --- | --- | --- | --- | --- |
 | Original (Phase 1) | 327 / 5,112 | 96.96% | 83.26% | 13.70 (11.95 to 15.44) |
 | **Clean version 2 (main)** | 262 / 3,929 | **98.12%** (97.71 to 98.54) | **85.88%** (83.97 to 87.60) | **12.24** (10.53 to 14.15) |
 | Clean version 1 (sensitivity check) | 255 / 3,800 | 98.16% (97.73 to 98.57) | 86.00% (84.06 to 87.69) | 12.16 (10.42 to 14.20) |
+
+**Right song**
+
+| Test set | Songs / windows | Edit distance | CNN | Gap, points |
+| --- | --- | --- | --- | --- |
+| Original (Phase 1) | 327 / 5,112 | ____ | ____ | ____ |
+| **Clean version 2 (main)** | 262 / 3,929 | **99.58%** (99.37 to 99.76) | **96.69%** (96.06 to 97.30) | **2.89** (____) |
+| Clean version 1 (sensitivity check) | 255 / 3,800 | ____ | ____ | ____ |
 
 - **Duplicates do not explain the gap.** 200 random sets of whole songs from the original test set, the same size as version 2, give a gap of 13.36 on average (range 11.94 to 14.61). The clean gap of 12.24 is inside that range.
 - **Edit distance** on the clean set (98.12%) is also inside the random range (mean 97.29%, range 96.45 to 98.26).
@@ -33,6 +43,15 @@ Edit distance still beats the CNN on duplicate-free test data.
 | transfer | 92.60% | 85.35% | 7.24 (4.52 to 9.97) |
 
 Tie rate: edit distance 0.81%, CNN 1.86%.
+
+**Right song, by edit type (version 2)**
+
+| Edit | Edit distance | CNN | Gap, points (95% interval) |
+| --- | --- | --- | --- |
+| remove | ____ | ____ | ____ |
+| reverse | ____ | ____ | ____ |
+| switch | ____ | ____ | ____ |
+| transfer | ____ | ____ | ____ |
 
 ### The duplicate rule
 
@@ -107,16 +126,67 @@ Both scores rose by 1 to 3 points. Edit distance had been predicted to fall by 5
 - The duplicate rule only finds what it can match. Other reworkings of the same music may remain.
 - One CNN training run (seed 42, bf16), trained on data with duplicates.
 
-## Steps 1 to 6
+## Step 1: the CNN's mistakes
+
+Version 2 clean test set (3,929 queries), saved CNN scores, no retraining. A mistake is a query where a wrong window beats or ties the true original.
+
+**Most CNN mistakes are lookalikes from the same song.**
+
+| | CNN | Edit distance |
+| --- | --- | --- |
+| Mistakes (clear losses + ties) | 588 (520 + 68) | 86 (61 + 25) |
+| Wrong pick from the same song (random: 0.49%) | 77.89% | 79.07% |
+| Of those, sharing 4 bars | 9.24% | 21.32% |
+| Similarity of pick to true original (random wrong window) | 0.555 (0.025) | 0.610 (0.027) |
+| Median lookalike rank of the pick | 2 | 1 |
+| Pick in the top 1% / 10% most similar windows | 76.36% / 92.69% | 84.26% / 92.82% |
+| True original ranked 2nd | 303 | 36 |
+| Ranked 3rd to 5th / 6th to 10th / lower | 124 / 41 / 52 | 9 / 2 / 14 |
+| Tied for 1st | 68 | 25 |
+
+- Both methods miss 37 queries, only the CNN 551, only edit distance 49.
+- Similarity is edit distance (version A) between originals, so for edit distance's own picks it is close to circular.
+- Lookalike rank for CNN picks from a different song: median 225, 73.85% in the top 10%.
+
+### Mistake rates by group
+
+| Group | CNN | Edit distance |
+| --- | --- | --- |
+| remove / reverse / switch / transfer | 20.12 / 14.89 / 9.71 / 15.26% | 0.31 / 0.00 / 0.20 / 8.46% |
+| 1-7 / 8-15 / 16-30 / 31-45 / 46+ notes | 40.32 / 18.59 / 11.29 / 13.79 / 19.30% | 10.22 / 4.76 / 1.45 / 1.59 / 0.54% |
+| 1-2 / 3+ different pitches | 33.87 / 14.35% | 4.84 / 2.10% |
+
+2 of the 10 mislabeled copies in the test set are among the CNN's mistakes, none among edit distance's.
+
+### Picture overlap
+
+Shared note cells divided by all note cells in either piano roll.
+
+| Queries | Copy vs true original | Copy vs CNN's top wrong pick | Pick overlaps more | Equal |
+| --- | --- | --- | --- | --- |
+| CNN wrong (588) | 0.608 | 0.494 | 12.41% | 16.33% |
+| CNN right (3,341) | 0.690 | 0.255 | 2.48% | 0.48% |
+
+In most CNN mistakes the true original overlaps the copy more than the wrong pick does, so the CNN is not simply choosing the most overlapping picture.
+
+### What it shows and does not show
+
+- The CNN has trouble telling close lookalikes apart. Its training non-copies always came from other songs, which may be why. Step 5 has to test causes.
+- Edit distance's mistakes are from the same song just as often. It makes far fewer.
+- In 10 random CNN mistakes, 8 picks are from the same song and most look almost the same as the true original. Only 1 shares 4 bars.
+- "Shares 4 bars" needs start bars exactly 4 apart, so songs with skipped bars may be undercounted.
+
+## Steps 2 to 6
 
 | Step | Question | Status |
 | --- | --- | --- |
-| 1. Study the CNN's mistakes | Does it pick lookalikes? | Not started |
 | 2. Build harder copies | Do the edits do what their labels say? | Not started |
 | 3. Score every method | Who survives which edit? | Not started |
 | 4. Vary the pool size | How much does the test change the score? | Not started |
 | 5. Retrain | Duplicates, training pairs or picture? | Not started |
 | 6. Close out | What can Paper 1 claim? | Not started |
+
+**Decided for step 5:** lookalike non-copies come from different songs only, never from listed matches. Same-song sections are left out because a repeated section should not be taught as "not a copy".
 
 ## Files
 
@@ -127,4 +197,6 @@ Both scores rose by 1 to 3 points. Edit distance had been predicted to fall by 5
 | `results/phase2/step0/` (Drive) | Version 1 data and results |
 | `notebooks/phase2.ipynb` | All step 0 cells and outputs |
 | `src/dedup.py`, `src/dedup_v2.py` | Duplicate removal and version comparison |
+| `results/phase2/step1/` (Drive) | Step 1 results, report and piano rolls |
+| `src/study_mistakes.py`, `src/right_song.py` | Step 1, and the two scores |
 | [Step 0 plan](roadmap/phase2_step0_plan.md) | Rules and definitions |
