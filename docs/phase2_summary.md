@@ -1,6 +1,6 @@
 # Phase 2 Summary: which methods survive harder edits?
 
-**Status (Dec 27, 2026):** steps 0 to 3 are finished. Steps 4 to 6 have not started.
+**Status (Dec 27, 2026):** steps 0 to 4 are finished. Steps 5 and 6 have not started.
 
 All scores are **expected top-1, averaged over ties**, on light synthetic edits. Two scores are reported: **exact window** (the true original comes first) and **right song** (any window from the correct song counts). Right song was added after seeing step 1 results. Where a table shows one score, it is exact window. Intervals are 95%, from 2,000 bootstrap resamples by song, seed 42. The plan is in [Phase 2 roadmap](<roadmap/Phase 2 roadmap.md>) and every decision is in the [decision log](decision_log.md).
 
@@ -322,11 +322,93 @@ Expected top-1 in percent. **Bold:** the best method for that condition, and any
 - **Lengthened notes are barely tested.** About 76% of changed notes got shorter (2,310 / 5,772 / 11,504 shorter against 732 / 1,752 / 3,548 longer). The "longer only" groups have 52, 11 and 5 queries.
 - The step 2 limits still apply. These are synthetic edits, not real plagiarism cases, and one CNN training run.
 
-## Steps 4 to 6
+## Step 4: vary the pool size
+
+Pools of 10, 100, 1,000 and all 3,929 originals, each holding the true original, with 20 random draws. Every method got the same pools. CPU only, with the saved CNN scores. The rules are in the [step 4 plan](roadmap/phase2_step4_plan.md).
+
+**The edit distance lead over the CNN grows from 0.07 points at a pool of 10 to 2.88 with all originals.**
+
+Right song on the light edits, 3,929 queries, with 95% intervals by song:
+
+| Pool | Edit distance (version A) | CNN | Gap, points |
+| --- | --- | --- | --- |
+| 10 | 99.92 (99.88 to 99.96) | 99.86 (99.79 to 99.91) | 0.07 (0.00 to 0.13) |
+| 100 | 99.67 (99.51 to 99.83) | 99.12 (98.89 to 99.33) | 0.55 (0.33 to 0.79) |
+| 1,000 | 99.60 (99.41 to 99.78) | 97.58 (97.10 to 98.03) | 2.02 (1.59 to 2.50) |
+| all | 99.58 (99.37 to 99.76) | 96.69 (96.06 to 97.30) | 2.88 (2.30 to 3.50) |
+
+### A small pool can hide a failure
+
+CNN, right song:
+
+| Condition | Pool 10 | 100 | 1,000 | All |
+| --- | --- | --- | --- | --- |
+| Control | 99.91 | 99.38 | 98.13 | 97.40 |
+| Key change, 2 semitones | 94.36 | 77.12 | 45.23 | 30.90 |
+| Key change, 5 semitones | 50.56 | 24.71 | 10.74 | 7.10 |
+| Pitch change, 50% | 99.22 | 97.97 | 93.49 | 88.60 |
+| Time shift, 2 beats | 99.70 | 98.19 | 92.62 | 86.30 |
+| Partial copy, 2 bars | 50.37 | 23.76 | 8.66 | 5.01 |
+| Partial copy, 4 bars | 93.69 | 84.60 | 67.10 | 58.46 |
+| Combined | 47.11 | 22.23 | 9.80 | 6.70 |
+
+Chance alone gives 10% in a pool of 10.
+
+### Edit distance on raw notes, right song
+
+| Condition | Pool 10 | 100 | 1,000 | All |
+| --- | --- | --- | --- | --- |
+| Control | 99.98 | 99.85 | 99.84 | 99.90 |
+| Key change, 2 semitones | 98.15 | 93.33 | 88.16 | 85.94 |
+| Key change, 5 semitones | 96.17 | 89.78 | 85.10 | 83.04 |
+| Pitch change, 50% | 100.00 | 100.00 | 100.00 | 100.00 |
+| Time shift, 2 beats | 100.00 | 100.00 | 99.97 | 99.90 |
+| Partial copy, 2 bars | 90.32 | 76.24 | 65.75 | 63.40 |
+| Partial copy, 4 bars | 99.26 | 97.85 | 96.22 | 95.63 |
+| Combined | 96.27 | 90.24 | 85.32 | 83.56 |
+
+### Does the winner change?
+
+- **Light edits:** no. Edit distance is ahead at every size, though only barely at 10.
+- **The 16 conditions, right song:** no clear change in which method is best.
+- **Exact window:** clear changes on the 4-bar partial copy only:
+
+- partial_4, Exact window: 1 ED raw notes wins at pool all; 5 3-grams raw notes wins at pool 10, 100.
+- partial_4, Exact window: 1 ED raw notes wins at pool 1,000, all; 7 best section notes wins at pool 10, 100.
+
+- Weak changes (the top method changes without clear evidence): 4 cases.
+
+**Against the CNN**, some methods swap places with it (clear changes):
+
+- key_2, Right song (main): 5 3-grams raw notes ahead at pool all; CNN ahead at pool 10, 100.
+- pitch_50, Exact window: 7 best section notes ahead at pool 10, 100; CNN ahead at pool all.
+- partial_4, Right song (main): 2 ED pitch steps ahead at pool all; CNN ahead at pool 10, 100.
+- partial_4, Right song (main): 4 combined 1+2 ahead at pool 1,000, all; CNN ahead at pool 100.
+- partial_4, Exact window: 4 combined 1+2 ahead at pool all; CNN ahead at pool 100.
+- partial_6, Right song (main): 2 ED pitch steps ahead at pool 1,000, all; CNN ahead at pool 10, 100.
+- partial_6, Exact window: 2 ED pitch steps ahead at pool 1,000, all; CNN ahead at pool 10.
+
+A further 19 are weak: only the sign of the gap changes.
+
+### Checks
+
+- Pool checks (true original included, nested, same for every method): PASS.
+- Full pool: 98.12 / 85.88 (exact window) and 99.58 / 96.69 (right song). PASS.
+- All 16 conditions matched step 3 at the full pool.
+- 20 draws against the exact formula: largest difference 0.382 points (3-grams on raw notes, 5-semitone key change, pool 10), under the 0.5 limit.
+- Largest standard deviation between draws: 0.26 points on the light edits, 1.21 in the 16 conditions.
+- Earlier files unchanged: PASS.
+
+### Limits
+
+- With this many comparisons, a few clear changes could be chance.
+- Right song means less in small pools, which rarely hold another window from the same song.
+- These are not the Phase 1 pool numbers, which used the original test set, one draw and random tie-breaking.
+
+## Steps 5 and 6
 
 | Step | Question | Status |
 | --- | --- | --- |
-| 4. Vary the pool size | How much does the test change the score? | Not started |
 | 5. Retrain | Duplicates, training pairs or picture? | Not started |
 | 6. Close out | What can Paper 1 claim? | Not started |
 
@@ -348,4 +430,6 @@ Expected top-1 in percent. **Bold:** the best method for that condition, and any
 | `src/harder_copies.py` | Step 2 |
 | `results/phase2/step3/` (Drive) | Step 3 scores, charts and `step3_report.md` |
 | `src/score_methods.py` | Step 3 |
+| `results/phase2/step4/` (Drive) | Step 4 scores, chart and `step4_report.md` |
+| `src/pool_size.py` | Step 4 |
 | [Step 0 plan](roadmap/phase2_step0_plan.md) | Rules and definitions |

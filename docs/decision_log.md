@@ -393,3 +393,23 @@ Plan: `docs/roadmap/phase2_step4_plan.md`.
 - **Known before this was fixed:** the full-pool results (steps 0 and 3). No smaller pool had been scored.
 - **Predictions:** not recorded.
 
+**Step 4 results (from the notebook output, Dec 27, 2026).**
+
+- Pool checks (true original included, nested, same for every method): PASS.
+- Full pool: 98.12 / 85.88 (exact window) and 99.58 / 96.69 (right song). PASS.
+- All 16 conditions matched step 3 at the full pool.
+- 20 draws against the exact formula: largest difference 0.382 points (3-grams on raw notes, 5-semitone key change, pool 10), under the 0.5 limit.
+- Largest standard deviation between draws: 0.26 points on the light edits, 1.21 in the 16 conditions.
+- Earlier files unchanged: PASS.
+
+Right song on the light edits:
+
+| Pool | Edit distance (version A) | CNN | Gap, points |
+| --- | --- | --- | --- |
+| 10 | 99.92 (99.88 to 99.96) | 99.86 (99.79 to 99.91) | 0.07 (0.00 to 0.13) |
+| 100 | 99.67 (99.51 to 99.83) | 99.12 (98.89 to 99.33) | 0.55 (0.33 to 0.79) |
+| 1,000 | 99.60 (99.41 to 99.78) | 97.58 (97.10 to 98.03) | 2.02 (1.59 to 2.50) |
+| all | 99.58 (99.37 to 99.76) | 96.69 (96.06 to 97.30) | 2.88 (2.30 to 3.50) |
+
+- **Winner:** no clear change on the light edits or on right song in the 16 conditions. Exact window: clear changes on the 4-bar partial copy only. 7 clear and 19 weak changes of places with the CNN.
+- **Tables:** [Phase 2 summary](phase2_summary.md); all values are in `results/phase2/step4/step4_report.md`.

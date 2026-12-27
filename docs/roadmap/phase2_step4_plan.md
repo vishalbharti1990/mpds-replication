@@ -1,6 +1,6 @@
 # Phase 2 step 4 plan: vary the pool size
 
-Approved Dec 27, 2026. Everything here was fixed before any smaller pool was scored. The full-pool results were already known from steps 0 and 3.
+Approved Dec 27, 2026. Status: **complete**, run Dec 27, 2026. Everything here was fixed before any smaller pool was scored. The full-pool results were already known from steps 0 and 3.
 
 ## Question
 

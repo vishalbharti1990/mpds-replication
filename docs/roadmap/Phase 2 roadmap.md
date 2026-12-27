@@ -2,7 +2,7 @@
 
 Dec 26, 2026 · @VISHAL BHARTI
 
-**Progress:** steps 0 to 3 are finished. Step 4 is next. Results are in the [Phase 2 summary](../phase2_summary.md).
+**Progress:** steps 0 to 4 are finished. Step 5 is next. Results are in the [Phase 2 summary](../phase2_summary.md).
 
 ## Goal
 
@@ -115,6 +115,8 @@ Score pools of 10, 100, 1,000 and all clean test originals, each holding the tru
 - **Part B:** the 16 step 3 conditions, all 9 methods.
 
 This shows how far the choice of test alone can move a result. It uses saved CNN scores and new code; the code behind Phase 1 stays as it is.
+
+**Result (Dec 27, 2026):** on the light edits, the edit distance lead over the CNN grows from 0.07 points at a pool of 10 to 2.88 with all originals (right song), and edit distance stays ahead. A pool of 10 can hide a failure: the CNN scores 94.36% on the 2-semitone key change there and 30.90% with all originals. Tables: [Phase 2 summary](../phase2_summary.md).
 
 ## Step 5: Retrain, one change at a time
 
