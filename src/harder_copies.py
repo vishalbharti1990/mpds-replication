@@ -433,9 +433,14 @@ def _same(a: Window, b: Window) -> bool:
 def _bars(w: Window, first: int, size: int) -> list[tuple[float, float, int]]:
     """Contents of some bars, with onsets counted from the first of them."""
     low, high = first * BAR - 1e-5, (first + size) * BAR - 1e-5
-    return [
-        (round(e["onset"] - first * BAR, 4), round(e["duration"], 4), e["pitch"]) for e in w if low <= e["onset"] < high
-    ]
+    return [(e["onset"] - first * BAR, e["duration"], e["pitch"]) for e in w if low <= e["onset"] < high]
+
+
+def _same_bars(a: list[tuple[float, float, int]], b: list[tuple[float, float, int]]) -> bool:
+    """Same pitches, with onsets and lengths equal to 0.00001 beat. Rounding first would give false alarms."""
+    return len(a) == len(b) and all(
+        x[2] == y[2] and abs(x[0] - y[0]) < 1e-5 and abs(x[1] - y[1]) < 1e-5 for x, y in zip(a, b)
+    )
 
 
 def problem(row: dict[str, Any], w: Window, control: Window, host: Window | None) -> str:
@@ -513,9 +518,11 @@ def problem(row: dict[str, Any], w: Window, control: Window, host: Window | None
         copied = _bars(w, start, size)
         if size != int(name.split("_")[1]) or (to != start) != name.endswith("moved"):
             return "wrong size or place"
-        if _bars(copy, to, size) != copied:
+        if not _same_bars(_bars(copy, to, size), copied):
             return "copied bars differ from the original"
-        if _bars(copy, 0, to) != _bars(host, 0, to) or _bars(copy, to + size, 8) != _bars(host, to + size, 8):
+        if not _same_bars(_bars(copy, 0, to), _bars(host, 0, to)) or not _same_bars(
+            _bars(copy, to + size, 8), _bars(host, to + size, 8)
+        ):
             return "other bars differ from the host"
         if sum(p >= 0 for *_, p in copied) < NOTES_PER_BAR * size:
             return "too few copied notes"

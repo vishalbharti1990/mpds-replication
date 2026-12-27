@@ -189,3 +189,29 @@ def test_copies_survive_saving(world, tmp_path):
     copies.to_parquet(tmp_path / "c.parquet", index=False)
     back = pd.read_parquet(tmp_path / "c.parquet")
     assert all(c["passed"] for c in hc.check_copies(back, test, val, chosen).values())
+
+
+def test_moved_bars_with_midi_tick_timing_are_not_false_alarms():
+    """With 480 ticks per beat, the first checker could round the same time in two ways."""
+    rng = np.random.default_rng(0)
+
+    def ticks(per_beat):
+        bars = []
+        for _ in range(8):
+            cuts = sorted({0, *map(int, rng.integers(1, 4 * per_beat, 6))})
+            bars.append([((b - a) / per_beat, int(rng.integers(50, 80))) for a, b in zip(cuts, [*cuts[1:], 4 * per_beat])])
+        return hc.as_window(fill(bars))
+
+    for i in range(400):
+        per_beat = (96, 120, 384, 480)[i % 4]
+        w, host = ticks(per_beat), ticks(per_beat)
+        start = hc.span_plan(w, i)[4]
+        to = hc.moved_start(host, start, i)
+        row = {
+            "condition": "partial_4_moved", "elements": hc.paste_bars(w, host, 4, start, to),
+            "changes": json.dumps({"bars": 4, "from_bar": start, "to_bar": to}),
+        }  # fmt: skip
+        assert hc.problem(row, w, w, host) == ""
+        late = copy.deepcopy(row)
+        late["elements"][0]["duration"] += 0.001
+        assert hc.problem(late, w, w, host)

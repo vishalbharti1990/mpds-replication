@@ -308,3 +308,4 @@ All D1–D19 defaults are encoded in `config.yaml`.
 - **Main score in step 3:** right song for the partial copies (12-14 and 16), exact window for the rest. Both are reported everywhere.
 - **Predictions:** not recorded.
 - **Limits:** in the time shifts, rests and notes are not re-split at the new bar lines, a best case for edit distance on raw notes. Partial copies 12-14 keep their position, a best case for the CNN. Queries with 8-11 notes can never have a 6-bar copy.
+- **Checker fix (Dec 26, 2026):** the first run stopped on 8 moved partial copies. The checker rounded times to 4 decimals before comparing, which can turn a tiny floating-point difference into a mismatch. It now compares within 0.00001 beat. The copies and the definitions did not change.
