@@ -382,3 +382,14 @@ Right song, CNN against edit distance on raw notes:
 | 14 partial_6 | 92.54 (90.74 to 94.18) | 99.80 (99.52 to 100.00) | +7.26 (+5.62 to +9.10) |
 | 15 combined | 6.70 (4.79 to 8.76) | 83.56 (79.65 to 87.43) | +76.86 (+72.49 to +80.94) |
 | 16 partial_4_moved | 16.62 (14.10 to 19.21) | 93.95 (92.29 to 95.48) | +77.33 (+74.25 to +80.25) |
+
+### Phase 2, step 4: pool size (definitions fixed Dec 27, 2026, before running)
+Plan: `docs/roadmap/phase2_step4_plan.md`.
+- **Data:** 3,929 version 2 clean test originals. Part A: light edits, all queries, edit distance (version A) and the CNN (saved Phase 1 scores). Part B: the 16 step 3 conditions, all 9 methods, every built copy. CPU only; the CPU methods are recomputed with the step 3 code.
+- **Pools:** 10, 100, 1,000 and all, with the true original. 20 draws; per query and draw one random order of the other originals, from 42, the draw and the query. Smaller pools are prefixes of larger ones. Same pools for every method. Ties averaged exactly.
+- **Intervals:** each query's score is its average over the draws; songs are resampled. Spread between draws is the standard deviation, lowest and highest of the 20 averages.
+- **Clear change of winner:** A in the best group at one pool size and B at another, each beating the other there with a 95% interval excluding zero. **Weak:** no method is highest at every pool size, without that evidence. Against the CNN, per method: clear if each side is ahead somewhere with the interval excluding zero, weak if only the sign changes.
+- **Formula check:** the 20-draw exact-window average against the exact average over all pools. A difference over 0.5 points anywhere is reported; the number of draws is not changed without a new decision.
+- **Known before this was fixed:** the full-pool results (steps 0 and 3). No smaller pool had been scored.
+- **Predictions:** not recorded.
+

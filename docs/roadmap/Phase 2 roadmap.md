@@ -109,7 +109,12 @@ Edit distance on pitches only and the combined method were added after step 2.
 
 ## Step 4: Vary the pool size
 
-Score edit distance and the CNN at pools of 10, 100, 1,000 and all, using the light edits and the same candidates for both. Use separate random generators for choosing pools and for breaking ties, so ties cannot change the pools and every method gets the same ones. This goes in new code; the code that produced the Phase 1 results stays as it is. This shows how far the choice of test alone can move a result.
+Score pools of 10, 100, 1,000 and all clean test originals, each holding the true original. 20 random draws, with the same pools for every method and smaller pools inside larger ones. Ties are averaged exactly. The approved plan is in [phase2_step4_plan.md](phase2_step4_plan.md).
+
+- **Part A:** light edits, all 3,929 queries: edit distance and the CNN. This is the main result.
+- **Part B:** the 16 step 3 conditions, all 9 methods.
+
+This shows how far the choice of test alone can move a result. It uses saved CNN scores and new code; the code behind Phase 1 stays as it is.
 
 ## Step 5: Retrain, one change at a time
 

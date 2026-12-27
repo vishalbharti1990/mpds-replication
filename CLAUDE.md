@@ -53,6 +53,8 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `src/harder_copies.py` | Phase 2 step 2: the 16 kinds of copies, and their checks |
 | `src/score_methods.py` | Phase 2 step 3: every method on all 16 conditions |
 | `docs/roadmap/phase2_step3_plan.md` | Rules and definitions for step 3 |
+| `src/pool_size.py` | Phase 2 step 4: smaller candidate pools |
+| `docs/roadmap/phase2_step4_plan.md` | Rules and definitions for step 4 |
 
 **On Google Drive only**
 
@@ -69,6 +71,7 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `results/phase2/right_song/` | Both scores on all test sets (cell 29) |
 | `results/phase2/step2/` | The harder copies (cells 30-35) |
 | `results/phase2/step3/` | Step 3 scores and report (cells 36-43) |
+| `results/phase2/step4/` | Step 4 pool scores and report (cells 44-48) |
 
 ## The experiment
 
