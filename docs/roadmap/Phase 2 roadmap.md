@@ -2,7 +2,7 @@
 
 Dec 26, 2026 · @VISHAL BHARTI
 
-**Progress:** steps 0, 1 and 2 are finished. Step 3 is next. Results are in the [Phase 2 summary](../phase2_summary.md).
+**Progress:** steps 0 to 3 are finished. Step 4 is next. Results are in the [Phase 2 summary](../phase2_summary.md).
 
 ## Goal
 
@@ -105,6 +105,8 @@ Edit distance on pitches only and the combined method were added after step 2.
 
 **Skipped queries:** conditions skip different queries, so also compare them on the queries that have all 16 copies.
 
+**Result (Dec 27, 2026):** no single method survives every edit. Pitch steps survive key changes, raw notes survive changed notes, and best-section matching on notes survives partial copies. The CNN fails on key changes (30.90% and 7.10%, right song), the 2-bar copy (5.01%), the moved 4-bar copy (16.62%) and the combined edit (6.70%). Tables: [Phase 2 summary](../phase2_summary.md).
+
 ## Step 4: Vary the pool size
 
 Score edit distance and the CNN at pools of 10, 100, 1,000 and all, using the light edits and the same candidates for both. Use separate random generators for choosing pools and for breaking ties, so ties cannot change the pools and every method gets the same ones. This goes in new code; the code that produced the Phase 1 results stays as it is. This shows how far the choice of test alone can move a result.
@@ -128,6 +130,8 @@ From model 1 onwards, train in full precision. Use three seeds for every model b
 
 ### What to do after step 3
 
+Step 3 fits neither of the first two rows exactly: the CNN collapses on some edits and so does each edit distance version, but on different ones. Not decided yet.
+
 | If step 3 shows | Then |
 | --- | --- |
 | The CNN and edit distance both collapse | Run all the “must” models |
@@ -145,8 +149,8 @@ Write your own before scoring. Claude’s guesses are here for comparison.
 | Question | Claude’s guess | Your guess | Result |
 | --- | --- | --- | --- |
 | CNN on the clean test set | 85 to 87% |  | 85.88% exact window; 96.69% right song |
-| Key change | Exact pitches fail; pitch steps barely drop; CNN drops sharply |  |  |
-| Partial copy | Best-section matching wins; CNN drops sharply |  |  |
+| Key change | Exact pitches fail; pitch steps barely drop; CNN drops sharply |  | Pitch steps 99.70%. Raw-note edit distance 83 to 86%, other exact-pitch methods 2 to 45%. CNN 30.90% and 7.10% |
+| Partial copy | Best-section matching wins; CNN drops sharply |  | On notes it is best or equal (97.47 to 99.55%). CNN 5.01 to 92.54% |
 | Wrong labels in training | Well under 1% |  | 0.000415% |
 
 ## Risks

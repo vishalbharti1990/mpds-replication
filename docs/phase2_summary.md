@@ -1,6 +1,6 @@
 # Phase 2 Summary: which methods survive harder edits?
 
-**Status (Dec 26, 2026):** steps 0, 1 and 2 are finished. Steps 3 to 6 have not started.
+**Status (Dec 27, 2026):** steps 0 to 3 are finished. Steps 4 to 6 have not started.
 
 All scores are **expected top-1, averaged over ties**, on light synthetic edits. Two scores are reported: **exact window** (the true original comes first) and **right song** (any window from the correct song counts). Right song was added after seeing step 1 results. Where a table shows one score, it is exact window. Intervals are 95%, from 2,000 bootstrap resamples by song, seed 42. The plan is in [Phase 2 roadmap](<roadmap/Phase 2 roadmap.md>) and every decision is in the [decision log](decision_log.md).
 
@@ -217,17 +217,115 @@ In most CNN mistakes the true original overlaps the copy more than the wrong pic
 
 ### Limits
 
-- **Rhythm changes mostly shorten notes.** In the examples, most changed notes got shorter, probably because there is rarely room after a note to lengthen it. The split has not been counted yet; count it in step 3. Conditions 7-9 mainly test shorter notes.
+- **Rhythm changes mostly shorten notes.** In the examples, most changed notes got shorter, probably because there is rarely room after a note to lengthen it. Step 3 counted it: about 76% of changed notes got shorter. Conditions 7-9 mainly test shorter notes.
 - **Some copies give the CNN the same picture as the original:** 51 control, 23 at rhythm 10% and 2 at rhythm 25%. No other condition has any.
 - Time shifts do not re-split rests and notes at the new bar lines, a best case for edit distance on raw notes.
 - Partial copies in conditions 12-14 keep their position, a best case for the CNN.
 - Control copies are the existing ones, so `remove` copies are shorter than 8 bars.
 
-## Steps 3 to 6
+## Step 3: score every method
+
+The 1,000 step 2 queries against all 3,929 version 2 clean test originals, 9 methods, 16 conditions. Right song is the main score, decided before scoring. The CNN is the Phase 1 checkpoint, unchanged; nothing was trained. The rules are in the [step 3 plan](roadmap/phase2_step3_plan.md).
+
+**No single method survives every edit.** The CNN fails on key changes, short or moved partial copies and the combined edit, and drops on the 2-beat shift.
+
+| Edit | Survive it (right song) | Do not |
+| --- | --- | --- |
+| Key change | Pitch-step methods and combined (98.91 to 99.70) | CNN (30.90 at 2 semitones, 7.10 at 5), pitches only, 3-grams and best section on notes |
+| Changed notes | Raw-note methods (97.19 or more) | Pitch-step methods at 50% (7.65 to 8.91) |
+| Partial copy | Best section on notes (97.47 or more), 3-grams on raw notes (94.19 or more) | CNN at 2 bars (5.01) and moved (16.62); most edit distance versions at 2 bars |
+
+No method handles both a key change and a 2-bar copy: best section on pitch steps gets 24.19% on the 2-bar copy.
+
+### Right song (main)
+
+Expected top-1 in percent. **Bold:** the best method for that condition, and any method whose gap to it has a 95% interval that includes zero. \* Added after step 2. Intervals and the gap of every method to the CNN are in `step3_report.md`.
+
+| Condition | Queries | ED raw | ED steps | ED pitches* | Combined* | 3-gram raw | 3-gram steps | Section notes | Section steps | CNN |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 control | 1000 | **99.90** | 94.78 | 99.48 | 98.35 | **100.00** | 93.35 | **99.97** | 90.73 | 97.40 |
+| 2 key_2 | 1000 | 85.94 | **99.70** | 4.09 | **99.70** | 45.31 | **99.70** | 33.88 | 98.91 | 30.90 |
+| 3 key_5 | 1000 | 83.04 | **99.70** | 2.24 | **99.70** | 39.32 | **99.70** | 29.37 | 98.91 | 7.10 |
+| 4 pitch_10 | 1000 | **100.00** | 99.27 | **100.00** | **100.00** | **100.00** | 97.37 | **100.00** | 95.65 | **99.80** |
+| 5 pitch_25 | 1000 | **100.00** | 92.71 | **100.00** | **100.00** | **99.90** | 69.06 | **99.95** | 74.63 | **99.80** |
+| 6 pitch_50 | 1000 | **100.00** | 8.91 | 97.19 | **99.85** | 98.90 | 7.65 | 99.14 | 8.30 | 88.60 |
+| 7 rhythm_10 | 999 | **100.00** | 99.70 | **100.00** | 99.70 | **100.00** | 99.70 | **99.95** | 98.91 | **99.80** |
+| 8 rhythm_25 | 997 | **100.00** | 99.70 | **100.00** | 99.70 | **99.77** | 99.70 | 99.73 | 98.91 | **99.90** |
+| 9 rhythm_50 | 996 | 99.72 | 99.70 | **100.00** | 99.70 | 93.88 | 99.70 | 91.89 | 98.91 | **99.70** |
+| 10 shift_0.5 | 1000 | **100.00** | 99.55 | **100.00** | 99.55 | **100.00** | 99.55 | **99.95** | 98.86 | 99.20 |
+| 11 shift_2 | 1000 | **99.90** | 98.47 | 99.43 | 98.85 | **99.95** | 98.98 | **99.88** | 98.14 | 86.30 |
+| 12 partial_2 | 998 | 63.40 | 10.31 | 18.58 | 11.02 | 94.19 | 26.47 | **97.47** | 24.19 | 5.01 |
+| 13 partial_4 | 987 | 95.63 | 66.12 | 80.29 | 68.25 | **99.24** | 86.06 | **99.38** | 75.83 | 58.46 |
+| 14 partial_6 | 925 | **99.80** | 96.30 | 99.11 | 97.39 | **99.51** | 98.81 | **99.55** | 96.86 | 92.54 |
+| 15 combined | 1000 | 83.56 | 92.71 | 1.77 | **95.40** | 37.47 | 69.06 | 25.98 | 74.63 | 6.70 |
+| 16 partial_4_moved | 987 | 93.95 | 55.86 | 73.31 | 58.74 | **99.14** | 85.66 | **99.38** | 76.67 | 16.62 |
+
+### Exact window
+
+| Condition | Queries | ED raw | ED steps | ED pitches* | Combined* | 3-gram raw | 3-gram steps | Section notes | Section steps | CNN |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 control | 1000 | **98.20** | 88.20 | 93.27 | 95.43 | **97.17** | 83.50 | 88.10 | 76.32 | 88.33 |
+| 2 key_2 | 1000 | 77.54 | **96.08** | 0.70 | **96.08** | 11.19 | 95.69 | 5.14 | 86.63 | 26.70 |
+| 3 key_5 | 1000 | 76.29 | **96.08** | 0.02 | **96.08** | 7.66 | 95.69 | 3.33 | 86.63 | 3.90 |
+| 4 pitch_10 | 1000 | **99.90** | 94.61 | 96.24 | **99.90** | 97.98 | 84.64 | 90.12 | 81.15 | 90.68 |
+| 5 pitch_25 | 1000 | **99.85** | 85.94 | 95.32 | **99.85** | 94.43 | 45.02 | 88.79 | 57.77 | 93.85 |
+| 6 pitch_50 | 1000 | **99.75** | 6.89 | 89.02 | **99.60** | 84.16 | 2.65 | 78.61 | 4.12 | 83.20 |
+| 7 rhythm_10 | 999 | **99.88** | 96.07 | 96.95 | 96.07 | 97.63 | 95.69 | 89.67 | 86.61 | 89.69 |
+| 8 rhythm_25 | 997 | **99.47** | 96.07 | 96.94 | 96.07 | 91.28 | 95.68 | 86.40 | 86.65 | 90.17 |
+| 9 rhythm_50 | 996 | **97.36** | **96.06** | **96.94** | **96.06** | 70.80 | 95.68 | 61.64 | 86.64 | 90.85 |
+| 10 shift_0.5 | 1000 | **99.65** | 95.67 | 96.69 | 95.67 | **99.35** | 95.24 | 90.23 | 86.37 | 91.78 |
+| 11 shift_2 | 1000 | **97.40** | 92.59 | 94.01 | 93.17 | **97.55** | 92.47 | 89.52 | 85.43 | 70.18 |
+| 12 partial_2 | 998 | 40.00 | 4.08 | 8.73 | 4.83 | **45.96** | 9.12 | **43.29** | 11.04 | 3.01 |
+| 13 partial_4 | 987 | **76.41** | 45.61 | 53.23 | 48.60 | 68.22 | 50.62 | 64.28 | 48.01 | 44.61 |
+| 14 partial_6 | 925 | **92.83** | 83.05 | 85.36 | 85.63 | 86.52 | 78.35 | 82.76 | 77.02 | 73.17 |
+| 15 combined | 1000 | 77.79 | 85.94 | 0.00 | **88.79** | 7.45 | 45.02 | 3.15 | 57.77 | 3.40 |
+| 16 partial_4_moved | 987 | 51.07 | 26.03 | 34.42 | 27.98 | **67.87** | 50.08 | 64.13 | 42.41 | 1.62 |
+
+### CNN against edit distance on raw notes (right song)
+
+| Condition | CNN | Edit distance, raw notes | Gap, points |
+| --- | --- | --- | --- |
+| 1 control | 97.40 (96.32 to 98.38) | 99.90 (99.70 to 100.00) | +2.50 (+1.52 to +3.55) |
+| 2 key_2 | 30.90 (27.25 to 34.58) | 85.94 (82.21 to 89.43) | +55.04 (+50.48 to +59.80) |
+| 3 key_5 | 7.10 (5.14 to 9.16) | 83.04 (78.88 to 87.01) | +75.94 (+71.52 to +80.04) |
+| 4 pitch_10 | 99.80 (99.39 to 100.00) | 100.00 (100.00 to 100.00) | +0.20 (+0.00 to +0.61) |
+| 5 pitch_25 | 99.80 (99.50 to 100.00) | 100.00 (100.00 to 100.00) | +0.20 (+0.00 to +0.50) |
+| 6 pitch_50 | 88.60 (85.95 to 91.10) | 100.00 (100.00 to 100.00) | +11.40 (+8.90 to +14.05) |
+| 7 rhythm_10 | 99.80 (99.39 to 100.00) | 100.00 (100.00 to 100.00) | +0.20 (+0.00 to +0.61) |
+| 8 rhythm_25 | 99.90 (99.69 to 100.00) | 100.00 (100.00 to 100.00) | +0.10 (+0.00 to +0.31) |
+| 9 rhythm_50 | 99.70 (99.31 to 100.00) | 99.72 (99.38 to 99.97) | +0.02 (-0.47 to +0.46) |
+| 10 shift_0.5 | 99.20 (98.57 to 99.71) | 100.00 (100.00 to 100.00) | +0.80 (+0.29 to +1.43) |
+| 11 shift_2 | 86.30 (83.73 to 88.82) | 99.90 (99.69 to 100.00) | +13.60 (+11.01 to +16.18) |
+| 12 partial_2 | 5.01 (3.68 to 6.43) | 63.40 (60.17 to 66.76) | +58.39 (+54.82 to +61.84) |
+| 13 partial_4 | 58.46 (55.48 to 61.51) | 95.63 (94.21 to 96.95) | +37.17 (+33.99 to +40.44) |
+| 14 partial_6 | 92.54 (90.74 to 94.18) | 99.80 (99.52 to 100.00) | +7.26 (+5.62 to +9.10) |
+| 15 combined | 6.70 (4.79 to 8.76) | 83.56 (79.65 to 87.43) | +76.86 (+72.49 to +80.94) |
+| 16 partial_4_moved | 16.62 (14.10 to 19.21) | 93.95 (92.29 to 95.48) | +77.33 (+74.25 to +80.25) |
+
+### What else it shows
+
+- **Position matters to the CNN.** Moving the same 4 bars takes it from 58.46% to 16.62%. Best section on notes stays at 99.38%.
+- **Rests and lengths rescue raw notes after a key change.** At 5 semitones, edit distance gets 83.04% with them and 2.24% on pitches only.
+- **Exact window is much lower on partial copies**, and the best method can differ: edit distance on raw notes leads at 4 and 6 bars.
+- **The query sets agree.** Results on the 921 queries with all 16 copies, and without the copies whose picture is identical to the original, tell the same story.
+
+### Checks
+
+- CNN control against Phase 1: 3,929,000 scores, largest difference 0.000010 (limit 0.001). Right song 97.40% for both; exact window 88.33% against 88.28%. One query changed (47655).
+- Identical pictures: 51 control, 23 at rhythm 10%, 2 at rhythm 25%, as counted in step 2.
+- Earlier files unchanged: PASS.
+
+### Limits
+
+- **Partial copies reuse the copied bars note for note**, which favors methods that match exact sections.
+- **The combined method was added after step 2**, knowing it would probably do well. So was edit distance on pitches only.
+- **Lengthened notes are barely tested.** About 76% of changed notes got shorter (2,310 / 5,772 / 11,504 shorter against 732 / 1,752 / 3,548 longer). The "longer only" groups have 52, 11 and 5 queries.
+- The step 2 limits still apply. These are synthetic edits, not real plagiarism cases, and one CNN training run.
+
+## Steps 4 to 6
 
 | Step | Question | Status |
 | --- | --- | --- |
-| 3. Score every method | Who survives which edit? | Not started |
 | 4. Vary the pool size | How much does the test change the score? | Not started |
 | 5. Retrain | Duplicates, training pairs or picture? | Not started |
 | 6. Close out | What can Paper 1 claim? | Not started |
@@ -248,4 +346,6 @@ In most CNN mistakes the true original overlaps the copy more than the wrong pic
 | `src/study_mistakes.py`, `src/right_song.py` | Step 1, and the two scores |
 | `results/phase2/step2/` (Drive) | The harder copies, their record of changes, and the step 2 report |
 | `src/harder_copies.py` | Step 2 |
+| `results/phase2/step3/` (Drive) | Step 3 scores, charts and `step3_report.md` |
+| `src/score_methods.py` | Step 3 |
 | [Step 0 plan](roadmap/phase2_step0_plan.md) | Rules and definitions |

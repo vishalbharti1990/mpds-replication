@@ -352,4 +352,33 @@ Plan: `docs/roadmap/phase2_step3_plan.md`.
 - **Marking the best:** per condition, the best method and every method whose gap to it has a 95% interval that includes zero.
 - **Query sets:** all built copies; the 921 with all 16; without copies whose picture is identical to the original.
 - **Predictions:** not recorded.
+- **Fixed while writing the code, before scoring:** rhythm copies are grouped as shorter only, longer only or both; the identical pictures must match step 2's counts.
 
+**Step 3 results (from the notebook output, Dec 27, 2026).**
+
+- **Timing test:** A100, expected 56 minutes (19,818 pictures, 62,427,881 pairs).
+- **Control check:** PASS. 3,929,000 scores, largest difference 0.000010. Right song 97.40% for both; exact window 88.33% against 88.28% (query 47655).
+- **Identical pictures:** 51 control, 23 rhythm 10%, 2 rhythm 25%. PASS. Earlier files unchanged: PASS.
+- **Rhythm notes made shorter / longer:** 2,310 / 732 at 10%, 5,772 / 1,752 at 25%, 11,504 / 3,548 at 50%.
+- **Scores:** the full tables are in the [Phase 2 summary](phase2_summary.md); intervals are in `results/phase2/step3/step3_report.md`.
+
+Right song, CNN against edit distance on raw notes:
+
+| Condition | CNN | Edit distance, raw notes | Gap, points |
+| --- | --- | --- | --- |
+| 1 control | 97.40 (96.32 to 98.38) | 99.90 (99.70 to 100.00) | +2.50 (+1.52 to +3.55) |
+| 2 key_2 | 30.90 (27.25 to 34.58) | 85.94 (82.21 to 89.43) | +55.04 (+50.48 to +59.80) |
+| 3 key_5 | 7.10 (5.14 to 9.16) | 83.04 (78.88 to 87.01) | +75.94 (+71.52 to +80.04) |
+| 4 pitch_10 | 99.80 (99.39 to 100.00) | 100.00 (100.00 to 100.00) | +0.20 (+0.00 to +0.61) |
+| 5 pitch_25 | 99.80 (99.50 to 100.00) | 100.00 (100.00 to 100.00) | +0.20 (+0.00 to +0.50) |
+| 6 pitch_50 | 88.60 (85.95 to 91.10) | 100.00 (100.00 to 100.00) | +11.40 (+8.90 to +14.05) |
+| 7 rhythm_10 | 99.80 (99.39 to 100.00) | 100.00 (100.00 to 100.00) | +0.20 (+0.00 to +0.61) |
+| 8 rhythm_25 | 99.90 (99.69 to 100.00) | 100.00 (100.00 to 100.00) | +0.10 (+0.00 to +0.31) |
+| 9 rhythm_50 | 99.70 (99.31 to 100.00) | 99.72 (99.38 to 99.97) | +0.02 (-0.47 to +0.46) |
+| 10 shift_0.5 | 99.20 (98.57 to 99.71) | 100.00 (100.00 to 100.00) | +0.80 (+0.29 to +1.43) |
+| 11 shift_2 | 86.30 (83.73 to 88.82) | 99.90 (99.69 to 100.00) | +13.60 (+11.01 to +16.18) |
+| 12 partial_2 | 5.01 (3.68 to 6.43) | 63.40 (60.17 to 66.76) | +58.39 (+54.82 to +61.84) |
+| 13 partial_4 | 58.46 (55.48 to 61.51) | 95.63 (94.21 to 96.95) | +37.17 (+33.99 to +40.44) |
+| 14 partial_6 | 92.54 (90.74 to 94.18) | 99.80 (99.52 to 100.00) | +7.26 (+5.62 to +9.10) |
+| 15 combined | 6.70 (4.79 to 8.76) | 83.56 (79.65 to 87.43) | +76.86 (+72.49 to +80.94) |
+| 16 partial_4_moved | 16.62 (14.10 to 19.21) | 93.95 (92.29 to 95.48) | +77.33 (+74.25 to +80.25) |

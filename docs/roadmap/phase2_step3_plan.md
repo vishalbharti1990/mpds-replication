@@ -1,6 +1,6 @@
 # Phase 2, step 3: score every method on all 16 conditions
 
-Approved Dec 26, 2026. Everything here was fixed before any step 3 scoring.
+Approved Dec 26, 2026. Status: **complete**, run Dec 27, 2026. Everything below was fixed before any step 3 scoring. Results are in the [Phase 2 summary](../phase2_summary.md).
 
 ## What is scored
 
