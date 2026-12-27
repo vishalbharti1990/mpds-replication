@@ -1,20 +1,35 @@
 # MPD-S Master Roadmap
 
-This index links the completed baseline replication with the detailed Phase 0 and Phase 1 roadmaps.
+This index links the completed baseline replication with the detailed roadmap for each phase.
+
+**Status (Dec 26, 2026):** Phases 0 and 1 are complete. Phase 2 is next, starting at step 0.
 
 ## Completed Baseline Replication (`M0–M10`, `E0–E7`)
 - [x] Full module suite (`src/`) and unit tests (`tests/`), verified end-to-end with `E0`.
 - [x] LMD-full screening, extraction, windowing, and song-level splits (`51,448` kept windows; `5,112` test queries).
-- [x] `E1` (song-split, `83.12%` full pool / `98.83%` pool=100 / `99.68%` pair acc), `E2` (item-split, `92.21%` full pool, `+9.09 pp` leakage), `E3`–`E7`, and `M9` `float32`-logit bugfix (`+13.30 pp`).
+- [x] `E1` (song-split, `83.12%` full pool / `98.83%` pool=100 / `99.68%` pair acc), `E2` (item-split, `92.21%` full pool, `+9.09 pp` leakage), `E3`–`E7`, and `M9` `float32`-logit bugfix (`+13.30 pp`). These are the original scores; Phase 1 rescored `E1` in `fp32`.
 - [x] Results report & critical review in [`results/replication_report.html`](../../results/replication_report.html), [`results/report_analysis.md`](../../results/report_analysis.md), and [`results/analysis_response.md`](../../results/analysis_response.md).
 
-## Active Roadmaps
-1. **[Phase 0: Data Exploration Roadmap](./Phase%200%20Data%20Exploration%20Roadmap%20From%20MIDI%20Files%20to%20Features.md)** *(Next — CPU-only, ~5–7 hrs)*
-   - Stratified 12-song / 36-window inspection (`results/phase0/sample_ids.json`): raw MIDI & FluidSynth audio check, `music21` round-trip check, meter scaling & window overlap maps, aligned multi-representation feature views, generator diff strips (`4 generators × 4 severities`), and dataset-level statistics (`notebooks/phase0_explore.ipynb`, `results/phase0/`).
-2. **[Phase 1: Validation Roadmap](./Phase%201%20Validation%20Roadmap%20Verifying%20the%20MPD-S%20Replication%20Results.md)** *(After Phase 0 — mostly CPU, ~11–14 hrs, no CNN retraining)*
-   - Commit-frozen baseline reproduction (`V0`), evaluation harness & tie-breaking checks (`V3`), split & LMD near-duplicate audit (`V4`), generator checks (`V5`), shared `0.1`-beat & pitch-only baseline parity (`V6` / C1), frozen CNN score-matrix checks (`V7`), bootstrap CIs & McNemar test (`V8`), and pre-registered interpretation rules (`results/phase1/`).
+## Completed Phases
+1. **[Phase 0: Data Exploration](./Phase%200%20Data%20Exploration%20Roadmap%20From%20MIDI%20Files%20to%20Features.md)** *(Complete)*
+   - Checked the data, the features and the edit generators by eye and with statistics (`results/phase0/`).
+2. **[Phase 1: Validation](./Phase%201%20Validation%20Roadmap%20Verifying%20the%20MPD-S%20Replication%20Results.md)** *(Complete, no retraining)*
+   - Result: edit distance `96.96%`, CNN `83.26%`, gap `13.70 pp` (95% CI `11.95` to `15.44`), expected top-1 on the full pool.
+   - The lead holds across token versions A–E and without the `999` test windows that match training music (`12.88 pp`).
+   - Open limits: one CNN training seed and `bf16` training. Both move to Phase 2.
+   - Final numbers: `results/phase1/phase1_summary.md` on Drive, with a copy in [`docs/phase1_summary.md`](../phase1_summary.md).
 
-## Phase 2 — Post-Validation Extensions *(Gated on Phase 1 Exit Criteria)*
-- Decide whether to retrain `E1` on deduplicated / `0.1`-beat-deduped splits based on `V4.4`.
-- Transposition-invariant modeling (transposition augmentation, interval features, or vertical shift-invariant pooling).
-- Ranking/contrastive objectives and Table 3 / Table 5 (`E8`) cross-architecture & cross-dataset benchmarks.
+## Active Phase
+3. **[Phase 2: Which Methods Survive Harder Edits?](./Phase%202%20roadmap.md)** *(Next: step 0, CPU-only)*
+   - Step 0: remove duplicate songs and set a new baseline
+   - Step 1: study the CNN's mistakes
+   - Step 2: build harder copies (key, pitch, rhythm, partial, combined)
+   - Step 3: score every method (GPU, about 1 hour)
+   - Step 4: vary the pool size
+   - Step 5: retrain, one change at a time (GPU)
+   - Step 6: close out
+
+## Later
+- Chapter 2: a new detection method, such as transposition-invariant or contrastive models.
+- Chapter 3: real plagiarism cases.
+- Optional: Table 3 / Table 5 (`E8`) cross-architecture and cross-dataset benchmarks.

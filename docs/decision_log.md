@@ -146,7 +146,10 @@ All D1–D19 defaults are encoded in `config.yaml`.
 
 ### Phase 1 Closeout — Manual Verification Checks (Pending, Dec 2026)
 - **Summary Artifact:** `results/phase1/phase1_summary.md` (generated programmatically from saved JSONs via `mpds_replication_and_phase1.ipynb` Cell P1-P).
-- **Unrounded Clean-Pool Gap Verification (`Cell P1-M`):** `TBD`
+- **Unrounded Clean-Pool Gap Verification (`Cell P1-M`):** Verified. Each clean pool was scored separately, and the matching `12.88 pp` gaps are a rounding coincidence:
+  - Version B clean pool (`4,267` windows): `+12.884317 pp`
+  - Pitch-interval clean pool (`4,147` windows): `+12.882175 pp`
+  - Union clean pool (`4,113` windows): `+12.880472 pp`
 - **Manual Check 1 — 10 Distinct Flagged Cross-Split Duplicate Songs (`Cell P1-M`):**
   - Reviewer verdict (how many of 10 are genuinely the same music): `8 / 10 clearly the same, 2 unsure, 0 different` (AI-assisted; I spot-checked roughly the first 10 items of each pair by eye, and the code compared the full lists)
   - Notes / false positives spotted: No clear false positives. Pair #2 (one pitch repeated 5 times) and pair #6 (6 notes) match exactly but are too short to be sure. Pair #4 also has only 6 notes, but its unusual timings match exactly. Pairs #8–#10 differ only by tiny timing changes or very short extra notes.
@@ -163,10 +166,33 @@ All D1–D19 defaults are encoded in `config.yaml`.
   - Open: one CNN training seed, bf16 training. To be covered in Phase 2.
   - Manual checks: 3 queries: checked by hand with AI help; final counts match the code (3/5, 1/7, 8/4). Query 2 is labelled "switch" but only one note was deleted. In Query 3, the wrong song wins only on shared silent bars.
 
+### Correction (Dec 26, 2026): Phase 1 gap and metric convention
+- The `+13.70 pp` gap (95% CI `[+11.95, +15.44]`) is the difference between the scores averaged over ties: edit distance `96.96%` and CNN `83.26%`. It does not go with `97.10%`, which is edit distance's seeded top-1.
+- The Version A entry under "Phase 1 (`V6` / C1)" above shows `97.10%` next to this gap. Read that gap with `96.96%` and `83.26%`. The original entry is left unchanged.
 
+### Phase 2, step 0: duplicate-free dataset (rules and predictions fixed 2026-12-26, before running)
+- **Match:** similarity >= 0.9 (exact 0.9 included, checked as 10 x edits <= longer length) on version B tokens OR pitch steps, 8+ notes in both windows. Exact = 1.0.
+- **Duplicate songs:** >= 50% of eligible windows in the song with fewer eligible windows, AND at least 2 matching windows. Linked songs are grouped. 30% and 70% are reported only, with the same 2-window minimum.
+- **Keep:** training, then validation, then test; within a split, most windows, then song ID.
+- **Leftover windows:** training vs validation/test drops the validation/test window; validation vs test drops the validation window; test vs test drops the one from the song with more windows.
+- **Identical test windows:** one copy kept, any length. This is a deliberate exception to the 8-note minimum.
+- **Wrong labels:** counted per epoch, up to the epoch `best.pt` came from.
+- **For step 5:** no model, including 1a, may use a listed match as a "not a copy" training pair.
+- **Stop rule:** fewer than 200 test songs or 3,000 test windows.
+- **Differences from Phase 1:** 8-note minimum on both match types; similarity of exactly 0.9 now counts (Phase 1 left it out through decimal rounding).
+- **Plan:** `docs/roadmap/phase2_step0_plan.md`
 
+| Question | My prediction | Result |
+| --- | --- | --- |
+| Clean test songs (from 327) | around 250 | ____ |
+| Clean test windows (from 5,112) | 4500 | ____ |
+| Clean training windows (from 41,132) | 35000 | ____ |
+| Clean validation windows (from 5,204) | 4600 | ____ |
+| Wrong "not a copy" training pairs up to `best.pt`, % | no prediction (first wrote "5-8% up"; withdrawn as unclear) | ____ |
+| Edit distance on clean test, expected top-1 | 5 to 10 points down: about 87 to 92% | ____ |
+| CNN on clean test, expected top-1 | 5 to 8 points up: about 88 to 91% | ____ |
+| Gap, with 95% interval | no prediction | ____ |
 
-
-
-
-
+- **Checks:** Phase 1 rule gives 999: ____ | Full test 96.96% / 83.26%: ____ | No matches left: ____ | Copies and rows line up: ____ | Original files unchanged: ____
+- **10 example pairs checked by eye:** ____ same, ____ unsure, ____ different
+- **Conclusion:** ____

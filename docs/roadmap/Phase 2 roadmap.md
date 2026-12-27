@@ -26,7 +26,7 @@ Only steps 3 and 5 need a GPU. Do not start a step until the one before it has p
 
 | Step | Question | GPU | Checkpoint before moving on |
 | --- | --- | --- | --- |
-| 0. Clean the data | Does the Phase 1 result hold without duplicates? | No | No matches left between splits; at least 200 test songs and 3,000 windows |
+| 0. Clean the data | Does the Phase 1 result hold without duplicates? | No | No matches left between splits or between different test songs, under the match rule below; Phase 1 rule gives 999; at least 200 test songs and 3,000 windows |
 | 1. Study the CNN’s mistakes | Does it pick lookalikes? | No | Mistakes counted for both methods |
 | 2. Build harder copies | Do the edits do what their labels say? | No | Two examples per condition checked by eye; predictions written |
 | 3. Score every method | Who survives which edit? | About 1 hour (A100) | Control condition agrees with the step 0 baseline |
@@ -39,8 +39,11 @@ Only steps 3 and 5 need a GPU. Do not start a step until the one before it has p
 Remove duplicate songs once, and use the clean data everywhere afterwards. The original data and Phase 1 results stay untouched.
 
 - **Duplicate songs:** at least 50% of the smaller song’s windows match the other song. Counts at 30% and 70% are reported too.
-- **Match:** at least 90% similar on notes and lengths or on pitch steps, with 8 or more notes in both windows.
-- **Which copy stays:** training first, then validation, then test. No song changes split, so the current CNN has not trained on any remaining test music.
+- **Leftover windows:** after whole songs are removed, drop any single window that still matches another split. Also drop matches between different test songs.
+- **Match:** at least 90% similar on notes and lengths or on pitch steps, with 8 or more notes in both windows for both match types. This is deliberately different from Phase 1, which applied the 8-note minimum only to pitch steps.
+- **Check against Phase 1:** run the Phase 1 rule on the original test and training data and confirm it flags 999 windows.
+- **Short windows:** report separately any exact matches that remain in windows with fewer than 8 notes.
+- **Which copy stays:** training first, then validation, then test. No song changes split, so the current CNN has not trained on any remaining test window that the match rule can detect. Short windows are the exception, reported above.
 - **Label check:** count how many “not a copy” training pairs were really the same music.
 - **New baseline:** rescore the light edits on the clean test set. Phase 2 scores are compared with this, not with 96.96% and 83.26%.
 
@@ -72,7 +75,7 @@ Each method searches all clean test originals. Report top-1 averaged over ties, 
 
 ## Step 4: Vary the pool size
 
-Score edit distance and the CNN at pools of 10, 100, 1,000 and all, using the light edits and the same candidates for both. This shows how far the choice of test alone can move a result.
+Score edit distance and the CNN at pools of 10, 100, 1,000 and all, using the light edits and the same candidates for both. Use separate random generators for choosing pools and for breaking ties, so ties cannot change the pools and every method gets the same ones. This goes in new code; the code that produced the Phase 1 results stays as it is. This shows how far the choice of test alone can move a result.
 
 ## Step 5: Retrain, one change at a time
 

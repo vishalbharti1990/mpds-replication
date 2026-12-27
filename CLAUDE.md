@@ -1,0 +1,101 @@
+# MPD-S replication: project context
+
+PhD research project. We replicated "Music Plagiarism Detection Based on a Siamese CNN" (MPD-S; Park et al., HCIS 2022), then found that a simple edit distance beats the CNN. The work is now a study of how the test setup changes which method wins. Paper 1 targets ISMIR 2027.
+
+**Status (Dec 26, 2026):** Phases 0 and 1 are finished and frozen. Phase 2 is starting at step 0. The plan is in `docs/roadmap/Phase 2 roadmap.md`.
+
+## How we work
+
+- You write code. The user runs every notebook cell personally in Google Colab and pastes back the output.
+- Never report, guess or fill in a result you have not seen in output from the user. Leave a blank instead.
+- Before a new step, give a short plan and wait for an OK.
+- Put reusable code in `src/`. Keep notebook cells short and safe to rerun. Phase 2 uses a new notebook, `phase2.ipynb`.
+- Fix cutoffs and predictions in `docs/decision_log.md` before a run. Do not change them after seeing scores.
+- Do not start GPU work or training without asking. Save after each condition so a disconnect loses nothing.
+- Explain things in short, plain language.
+- Commit only when the user asks.
+
+## Never change
+
+- The original data, the train/validation/test split and `checkpoints/e1_seed42/best.pt`
+- Anything in `results/phase0/` or `results/phase1/`
+
+New outputs go in `results/phase2/`. Cleaned data is saved as a new version.
+
+## Where things are
+
+Paths under "In the repo" are relative to this folder. Paths under "On Google Drive only" are relative to `/content/drive/MyDrive/mpds` and are not on the local machine. The sync notebook copies only `config.yaml`, `src/` and `tests/` to `code_sync/` on Drive, so `docs/` is not synced. Check that a path exists before relying on it.
+
+**In the repo**
+
+| Path | What it is |
+| --- | --- |
+| `docs/decision_log.md` | Every decision and why it was made |
+| `docs/roadmap/Phase 2 roadmap.md` | The current plan |
+| `docs/phase1_summary.md` | Final Phase 1 numbers. Local copy of `results/phase1/phase1_summary.md` on Drive |
+| `src/data/plagiarize.py` | Makes the synthetic copies |
+| `src/data/render.py` | Turns a window into a piano-roll picture |
+| `src/model.py` | The Siamese CNN |
+| `src/baselines.py` | Edit distance and 3-gram methods |
+| `src/eval_ranking.py` | Ranking, ties, pool sizes |
+| `src/check_rest_and_duplicates.py` | Rest and duplicate checks from Phase 1 |
+
+**On Google Drive only**
+
+| Path | What it is |
+| --- | --- |
+| `results/phase0/`, `results/phase1/` | Frozen Phase 0 and Phase 1 outputs |
+| `results/phase1/phase1_summary.md` | The original Phase 1 summary. The source of truth |
+| `checkpoints/e1_seed42/best.pt` | The trained CNN from Phase 1 |
+| `results/phase1/e1_fp32_scores.npy` | Saved CNN scores, 5,112 x 5,112, float32 |
+| `results/phase1/e1_fp32_rows.csv` | Row order for that score matrix |
+
+## The experiment
+
+- **Window:** 8 bars of melody, moving forward 4 bars at a time, so neighboring windows share 4 bars.
+- **Data:** 51,448 windows from 3,299 Lakh MIDI songs, split by song into train 41,132, validation 5,204 and test 5,112 (327 test songs).
+- **Copies:** one per window, made with one of four edits: `remove`, `reverse`, `switch` or `transfer`. Edit level k is 1 to 4 by default.
+- **Elements:** notes and rests. Rests have pitch -1. On average they are about 42% of a window's elements (`rest_ratio_mean = 0.4195`, Phase 0 full-dataset stats, in `docs/experiment_log_complete.md`).
+- **Task:** given a copy, rank all test originals. Top-1 means the true original comes first.
+- **Headline metric:** expected top-1, averaged over ties. Seeded top-1 breaks ties at random and is reported separately. Do not mix them.
+- **Intervals:** 95%, 2,000 bootstrap resamples by song, seed 42.
+- **CNN:** input is a 128 x 320 piano roll (0.1 beat per column). It was trained on pairs, with non-copies taken from different songs, in bf16, with seed 42 only.
+
+| Term | Meaning |
+| --- | --- |
+| Version A | (pitch, length to 0.01 beat). Main edit distance setting |
+| Version B | (pitch, length to 0.1 beat) |
+| Version C | The CNN's own 0.1-beat time grid |
+| Version D | Pitch only, rests kept |
+| Version E | Pitch only, rests removed |
+| Pitch steps | Differences between consecutive notes, rests removed |
+| Similarity | 1 - edit distance / longer length |
+
+## Phase 1 results
+
+| | Edit distance | CNN | Gap (95% interval) |
+| --- | --- | --- | --- |
+| Full test set | 96.96% | 83.26% | 13.70 (11.95 to 15.44) |
+| Without 999 training matches | 97.35% | 84.47% | 12.88 (11.16 to 14.72) |
+| Version E | 89.48% | 83.26% | 6.22 (4.85 to 7.59) |
+
+- The lead is not explained by scoring bugs, ties, scoring precision, fine timing, rests or training duplicates.
+- CNN by pool size, seeded top-1: 10 = 99.84%, 100 = 98.88%, 1,000 = 93.94%, all = 83.31%. Averaged over ties, all = 83.26%; the smaller pools were only scored seeded. Pair accuracy is 99.68%.
+- By edit, edit distance vs CNN: remove 98.61 / 76.95, reverse 98.64 / 83.94, switch 98.95 / 88.51, transfer 91.48 / 83.50.
+
+Say "edit distance beats our trained CNN on light synthetic edits". Do not say it beats CNNs in general or works on real plagiarism cases. Neither has been tested.
+
+## Known problems
+
+- **Duplicates:** the same music appears under different song IDs. 999 of 5,112 test windows match training. Phase 2 step 0 fixes this.
+- **`transfer` ignores k.** It always swaps two whole bars.
+- **`reverse` with k=1 acts like k=2.** This is intentional.
+- **Silent fallbacks:** when `switch`, `reverse` or `transfer` is impossible, the code removes one element but keeps the old label. This affected 12 test copies. New edit code must raise an error instead.
+- **Deleting an element shifts everything after it** to the left in the picture.
+- **Scoring precision:** score the CNN in fp32 with TF32 off. bf16 scoring created false ties.
+- **Odd meters:** one odd-meter song matched only 35.8% of its notes. The likely cause is overflowing odd-meter bars.
+- **Not yet tested:** other training seeds and full-precision training.
+
+## Untested ideas about why the CNN loses
+
+Treat these as hypotheses: it reads pixels instead of notes, its non-copies were too easy, it was never trained to rank, or duplicates in training put wrong labels in its data. Phase 2 steps 0, 1 and 5 test them.
