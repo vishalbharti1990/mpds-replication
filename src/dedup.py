@@ -30,6 +30,9 @@ from src.check_rest_and_duplicates import _encode_seqs_to_strings, elements_to_i
 # Fixed before running. Do not change after seeing results.
 MIN_NOTES = 8
 MIN_MATCHED_WINDOWS = 2
+# Version 2 only: a pitch-step match needs this many different pitches in both windows.
+# Added after seeing the version 1 results (see docs/decision_log.md).
+MIN_STEP_PITCHES = 3
 SONG_PERCENTS = (30, 50, 70)
 APPLIED_PERCENT = 50
 MIN_TEST_SONGS = 200
@@ -199,8 +202,11 @@ def _distances(strings: list[str], a: np.ndarray, b: np.ndarray) -> np.ndarray:
     )
 
 
-def find_matches(info: pd.DataFrame, chunk: int = 512) -> pd.DataFrame:
-    """Every pair of eligible windows that matches on version B tokens or pitch steps."""
+def find_matches(info: pd.DataFrame, chunk: int = 512, min_step_pitches: int = 0) -> pd.DataFrame:
+    """Every pair of eligible windows that matches on version B tokens or pitch steps.
+
+    `min_step_pitches` = 0 is version 1. Version 2 uses `MIN_STEP_PITCHES`.
+    """
     el = info[info["eligible"]].reset_index(drop=True)
     str_b, _ = _encode_seqs_to_strings(el["tokens_b"].tolist(), [])
     str_s, _ = _encode_seqs_to_strings(el["steps"].tolist(), [])
@@ -216,6 +222,10 @@ def find_matches(info: pd.DataFrame, chunk: int = 512) -> pd.DataFrame:
     dist_s, longer_s = _distances(str_s, a, b), np.maximum(len_s[a], len_s[b])
     match_b, match_s = is_match(dist_b, longer_b), is_match(dist_s, longer_s)
     old_b, old_s = phase1_is_match(dist_b, longer_b), phase1_is_match(dist_s, longer_s)
+    if min_step_pitches:
+        pitches = el["pitches"].to_numpy()
+        varied = (pitches[a] >= min_step_pitches) & (pitches[b] >= min_step_pitches)
+        match_s, old_s = match_s & varied, old_s & varied
 
     def col(name: str, idx: np.ndarray) -> np.ndarray:
         return el[name].to_numpy()[idx]
@@ -237,7 +247,7 @@ def find_matches(info: pd.DataFrame, chunk: int = 512) -> pd.DataFrame:
             "len_steps": longer_s,
             "sim_steps": 1.0 - dist_s / longer_s,
             "match_type": np.where(match_b & match_s, "both", np.where(match_b, "b", "steps")),
-            "exact": (dist_b == 0) | (dist_s == 0),
+            "exact": (dist_b == 0) | (match_s & (dist_s == 0)),
             "only_at_exactly_0.9": ~(old_b | old_s),
             "same_song": col("song_id", a) == col("song_id", b),
         }
@@ -262,6 +272,7 @@ def summarize_matches(info: pd.DataFrame, matches: pd.DataFrame) -> dict[str, An
         new_s = is_match(m["dist_steps"], m["len_steps"]) & ~phase1_is_match(
             m["dist_steps"], m["len_steps"]
         )
+        new_s &= m["match_type"] != "b"  # in version 2 a step match can be ruled out
         flag = m["only_at_exactly_0.9"]
         old_windows = set(m.loc[~flag, "window_a"]) | set(m.loc[~flag, "window_b"])
         new_windows = (set(m.loc[flag, "window_a"]) | set(m.loc[flag, "window_b"])) - old_windows
@@ -518,11 +529,13 @@ def _filter_table(path: Path, keep: set[int]) -> pa.Table:
     return table.filter(pa.array([int(w) in keep for w in table["window_id"].to_pylist()]))
 
 
-def save_clean_data(results_dir: Path, out_dir: Path, status: pd.DataFrame) -> Path:
-    """Write clean_v1. The splits file comes last, so it marks a complete save."""
+def save_clean_data(
+    results_dir: Path, out_dir: Path, status: pd.DataFrame, name: str = "clean_v1"
+) -> Path:
+    """Write the clean data. The splits file comes last, so it marks a complete save."""
     if not stop_rule(status)["passed"]:
         raise RuntimeError("STOP: too little test data left. The clean data was not saved.")
-    clean = Path(out_dir) / "clean_v1"
+    clean = Path(out_dir) / name
     kept = status[status["kept"].astype(bool)]
     keep = set(kept["window_id"].astype(int))
     for name in ("windows.parquet", "plagiarized_windows.parquet"):
@@ -536,7 +549,7 @@ def save_clean_data(results_dir: Path, out_dir: Path, status: pd.DataFrame) -> P
         counts = {f"{s}_windows": len(ids[s]) for s in SPLITS}
         counts |= {f"{s}_items": 2 * len(ids[s]) for s in SPLITS}
         data = {**original, "counts": counts, "songs": songs, "window_ids": ids}
-        data["note"] = "Phase 2 step 0 clean data. Rules: docs/roadmap/phase2_step0_plan.md"
+        data["note"] = f"Phase 2 step 0 {name}. Rules: docs/roadmap/phase2_step0_plan.md"
         write_json(clean / "splits.json", data)
     return clean
 
@@ -564,14 +577,16 @@ def short_exact_matches(info: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def verify_clean_data(results_dir: Path, clean_dir: Path, status: pd.DataFrame) -> dict[str, bool]:
+def verify_clean_data(
+    results_dir: Path, clean_dir: Path, status: pd.DataFrame, min_step_pitches: int = 0
+) -> dict[str, bool]:
     """Checks 2 to 5 of the plan. Matches are recomputed from the saved clean files."""
     results_dir, clean_dir = Path(results_dir), Path(clean_dir)
     splits = read_json(clean_dir / "splits.json")
     original = read_json(results_dir / "splits.json")
     info = load_window_info(clean_dir / "windows.parquet", splits)
 
-    m = find_matches(info)
+    m = find_matches(info, min_step_pitches=min_step_pitches)
     m = m[~m["same_song"]]
     across = m["split_a"] != m["split_b"]
     test_test = (m["split_a"] == "test") & (m["split_b"] == "test")

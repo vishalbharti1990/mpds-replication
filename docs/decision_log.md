@@ -202,3 +202,33 @@ All D1–D19 defaults are encoded in `config.yaml`.
 - **Stricter rule, diagnostic only:** pitch-step-only matches need at least 3 different pitches in both windows. Version B matches are unchanged. The clean dataset is not changed.
 - **Pool-size control:** 200 random sets of whole songs from the original 5,112 test windows, each close to the clean test size (3,800), seed 42. Report mean and range of expected top-1.
 
+
+**Diagnostic results (from the notebook output, Dec 26, 2026):**
+- **109-song group:** 250 of 263 links rest only on pitch-step matches where a window has fewer than 3 different pitches. The 15 sampled links all pair windows with one or two pitches.
+- **Under the stricter rule (not applied):** the group becomes 8 groups of 2 or 3 songs, and 91 songs are no longer grouped. Whole dataset, songs / windows that would come back: train 80 / 1,730, validation 13 / 290, test 7 / 129.
+- **Pool-size control (200 draws, mean and range):** edit distance 97.35% (96.37 to 98.32), CNN 84.02% (82.11 to 85.96), gap 13.32 points (11.95 to 14.68). Clean set: 98.16%, 86.00%, 12.16.
+
+### Phase 2, step 0: version 2 of the clean dataset (Dec 26, 2026, rule changed AFTER seeing scores)
+- **Change (only this one):** a pitch-step match now needs at least 3 different pitches in both windows. Version B matches, the 8-note minimum, the 0.9 cutoff, the 50% and 2-window rules and the priority order are unchanged.
+- **Why:** false links. Windows that repeat one pitch look identical as pitch steps, and chained 109 songs into one group. The reason for the change is these links, not the scores.
+- **My check:** 15 random links inside the 109-song group, 0 of 15 the same music. All were pitch-step matches involving a repeated single pitch.
+- **What had already been seen when deciding:** version 1 scores, the pool-size control, and the window counts this rule would give (notebook cell 14). Version 2 scores had not been computed.
+- **Final:** this is the last change to the duplicate rule. Remaining problems are listed as limits.
+- **Main dataset from now on:** version 2 (`results/phase2/step0_v2/clean_v2/`). Version 1 (`results/phase2/step0/clean_v1/`) is kept as a sensitivity check.
+- **Known limit:** Some windows repeat one or two notes and may not be real melodies.
+
+| Version 2 result | Value |
+| --- | --- |
+| Test songs / windows | ____ / ____ |
+| Training windows | ____ |
+| Validation windows | ____ |
+| Wrong "not a copy" training pairs up to `best.pt` | ____ |
+| Edit distance, clean test, expected top-1 (95% CI) | ____ |
+| CNN, clean test, expected top-1 (95% CI) | ____ |
+| Gap, points (95% CI) | ____ |
+| Random draws of the same size: edit distance / CNN / gap | ____ / ____ / ____ |
+| Queries with 1-2 different pitches: edit distance / CNN | ____ / ____ |
+| Queries with 3 or more: edit distance / CNN | ____ / ____ |
+
+- **Checks:** Phase 1 rule gives 999: ____ | Full test 96.96% / 83.26%: ____ | All clean-data checks: ____ | Original and version 1 files unchanged: ____
+

@@ -2,7 +2,9 @@
 
 PhD research project. We replicated "Music Plagiarism Detection Based on a Siamese CNN" (MPD-S; Park et al., HCIS 2022), then found that a simple edit distance beats the CNN. The work is now a study of how the test setup changes which method wins. Paper 1 targets ISMIR 2027.
 
-**Status (Dec 26, 2026):** Phases 0 and 1 are finished and frozen. Phase 2 is starting at step 0. The plan is in `docs/roadmap/Phase 2 roadmap.md`.
+**Status (Dec 26, 2026):** Phases 0 and 1 are finished and frozen. Phase 2 step 0 (duplicate-free data) is built. The plan is in `docs/roadmap/Phase 2 roadmap.md`.
+
+**Main dataset from now on:** clean version 2, `results/phase2/step0_v2/clean_v2/`. Version 1, `results/phase2/step0/clean_v1/`, is a sensitivity check. Version 2 adds one rule: pitch-step matches need at least 3 different pitches in both windows. It was added after seeing version 1 scores, because of false links, and is the last change to the duplicate rule.
 
 ## How we work
 
@@ -32,6 +34,9 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | --- | --- |
 | `docs/decision_log.md` | Every decision and why it was made |
 | `docs/roadmap/Phase 2 roadmap.md` | The current plan |
+| `docs/roadmap/phase2_step0_plan.md` | Rules and definitions for the clean data |
+| `notebooks/phase2.ipynb` | Phase 2 notebook |
+| `src/dedup.py`, `src/dedup_v2.py` | Duplicate removal, and version 1 vs version 2 comparison |
 | `docs/phase1_summary.md` | Final Phase 1 numbers. Local copy of `results/phase1/phase1_summary.md` on Drive |
 | `src/data/plagiarize.py` | Makes the synthetic copies |
 | `src/data/render.py` | Turns a window into a piano-roll picture |
@@ -49,6 +54,8 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `checkpoints/e1_seed42/best.pt` | The trained CNN from Phase 1 |
 | `results/phase1/e1_fp32_scores.npy` | Saved CNN scores, 5,112 x 5,112, float32 |
 | `results/phase1/e1_fp32_rows.csv` | Row order for that score matrix |
+| `results/phase2/step0_v2/` | Clean data version 2 (main) and its results |
+| `results/phase2/step0/` | Clean data version 1 (sensitivity check) and its results |
 
 ## The experiment
 
@@ -88,6 +95,7 @@ Say "edit distance beats our trained CNN on light synthetic edits". Do not say i
 ## Known problems
 
 - **Duplicates:** the same music appears under different song IDs. 999 of 5,112 test windows match training. Phase 2 step 0 fixes this.
+- **Repeated-note windows:** Some windows repeat one or two notes and may not be real melodies.
 - **`transfer` ignores k.** It always swaps two whole bars.
 - **`reverse` with k=1 acts like k=2.** This is intentional.
 - **Silent fallbacks:** when `switch`, `reverse` or `transfer` is impossible, the code removes one element but keeps the old label. This affected 12 test copies. New edit code must raise an error instead.

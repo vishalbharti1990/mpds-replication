@@ -2,6 +2,17 @@
 
 Dec 26, 2026 · Status: approved Dec 26, 2026, with the changes below included. Code written, not yet run on the real data.
 
+## Version 2 (added Dec 26, 2026, after seeing the version 1 scores)
+
+**Version 2 is the main dataset from now on. Version 1 is a sensitivity check.**
+
+- **One rule change:** a pitch-step match needs at least 3 different pitches in both windows. Everything else in this plan applies unchanged.
+- **Why:** false links between windows that repeat one pitch (0 of 15 sampled links in the 109-song group were the same music).
+- **Consequence:** windows with 1 or 2 different pitches and 8 or more notes still count as eligible, so they stay in the 50% calculation, but they can only match on version B tokens.
+- **Files:** `results/phase2/step0_v2/`, with the same names as version 1 and the clean data in `clean_v2/`. Also `top_group_samples.json`, `composition.csv`, `query_breakdown.json`, `v1_checksums_before.json` and `step0_v2_report.md`.
+- **Code:** `src/dedup.py` (`MIN_STEP_PITCHES`), `src/dedup_v2.py`, notebook cells 16 to 22.
+- **Final:** this is the last change to the duplicate rule.
+
 ## Goal
 
 Remove duplicate music from the data once, check how much it affected the old training labels, and score the light edits again on the clean test set. Those new scores become the baseline for the rest of Phase 2.
@@ -227,6 +238,7 @@ All in `results/phase2/step0/` on Drive.
 
 ## 9. Known limits
 
+- **Some windows repeat one or two notes and may not be real melodies.** They are measured, not filtered.
 - **Shifted duplicates can be missed.** Windows start every 4 bars. If two versions of a song are offset by 1 to 3 bars, their windows will not line up.
 - **Repeated notes can match by accident.** Pitch steps ignore rhythm, so two different songs that each repeat one note look identical. Cell 5 reports how many matches rest on pitch steps alone, and how many of those have two or fewer different pitches.
 - **Chains can group songs that do not match directly.** Cell 6 reports how many removed songs do not match the song that was kept.
@@ -270,7 +282,7 @@ To be added to `docs/decision_log.md` after approval and before cell 5 is run. P
 
 **Training pairs must never use a listed match as "not a copy".** This applies to every model, including 1a.
 
-- The list is the different-song pairs in `results/phase2/step0/matches.parquet`.
+- The list is the different-song pairs in `results/phase2/step0_v2/matches.parquet` (version 2). The version 1 sensitivity check uses `results/phase2/step0/matches.parquet`.
 - If two originals are on the list, neither the partner's original nor its edited copy may be used.
 - The current `SiamesePairDataset` only checks that the songs differ, so step 5 needs new pair-drawing code. The existing class stays unchanged.
 - Model 1a therefore differs from the current CNN in two linked ways: duplicates are removed, and remaining matches are blocked. Both test the same question, whether duplicates in training hurt.

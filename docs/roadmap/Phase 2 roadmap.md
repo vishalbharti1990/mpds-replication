@@ -39,8 +39,10 @@ Only steps 3 and 5 need a GPU. Do not start a step until the one before it has p
 Remove duplicate songs once, and use the clean data everywhere afterwards. The original data and Phase 1 results stay untouched.
 
 - **Duplicate songs:** at least 50% of the smaller song’s windows match the other song. Counts at 30% and 70% are reported too.
-- **Leftover windows:** after whole songs are removed, drop any single window that still matches another split. Also drop matches between different test songs.
-- **Match:** at least 90% similar on notes and lengths or on pitch steps, with 8 or more notes in both windows for both match types. This is deliberately different from Phase 1, which applied the 8-note minimum only to pitch steps.
+- **Leftover windows:** after whole songs are removed, drop any single window that still matches another split (training first, then test, then validation). Also drop matches between different test songs.
+- **Match:** at least 90% similar on notes and lengths or on pitch steps, with 8 or more notes in both windows for both match types. This is deliberately different from Phase 1, which applied the 8-note minimum only to pitch steps. A pitch-step match also needs at least 3 different pitches in both windows (version 2).
+- **Song links:** two songs are linked only if at least 2 windows match, as well as 50%.
+- **Versions:** version 2 is the main dataset. Version 1, without the 3-pitch rule, is kept as a sensitivity check. The rule was added after seeing version 1 scores, because of false links. It is the last change to the duplicate rule.
 - **Check against Phase 1:** run the Phase 1 rule on the original test and training data and confirm it flags 999 windows.
 - **Short windows:** report separately any exact matches that remain in windows with fewer than 8 notes.
 - **Which copy stays:** training first, then validation, then test. No song changes split, so the current CNN has not trained on any remaining test window that the match rule can detect. Short windows are the exception, reported above.
@@ -120,7 +122,9 @@ Write your own before scoring. Claude’s guesses are here for comparison.
 - **Too few songs after cleaning.** Below 200 songs or 3,000 windows, stop and decide whether to add unused Lakh songs to the test set only.
 - **Broken edits.** Phase 1 found 12 mislabeled copies caused by a silent fallback. The new edit code must fail loudly instead.
 - **Training cost.** The time per training run is not confirmed yet. Time model 1a first, then decide how many models and seeds fit.
-- **Changing rules after seeing scores.** Cutoffs and predictions go in the decision log before each run.
+- **Repeated-note windows.** Some windows repeat one or two notes and may not be real melodies. They are measured, not filtered.
+- **Changing rules after seeing scores.** Cutoffs and predictions go in the decision log before each run. One exception is logged: the 3-pitch rule.
+- **Training pairs.** No model, including 1a, may use a listed match as a “not a copy” pair.
 
 ## Not in Phase 2
 

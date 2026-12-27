@@ -12,6 +12,7 @@ import pandas as pd
 import pytest
 
 import src.dedup as dd
+from src.dedup_v2 import composition, query_breakdown
 from src.check_group_and_pool import (
     draw_songs,
     few_pitch_step_match,
@@ -445,3 +446,33 @@ def test_pool_control(tmp_path):
     draws, s = pool_control(tmp_path / "results", target_windows=20, n_draws=5)
     assert len(draws) == 5 and s["full_pool"]["cnn"] == 1.0 and s["cnn"]["mean"] == 1.0
     assert (draws["windows"] == 20).all() and s["original_test_windows"] == 32
+
+
+# --- Version 2 --------------------------------------------------------
+
+
+def test_v2_needs_three_pitches_for_step_matches_only(tmp_path):
+    two = [40, 40, 40, 40, 45, 40, 40, 40, 40, 40]
+    three = [60, 60, 60, 62, 60, 60, 64, 60, 60, 60]
+    info = make_info(
+        [("a", "train", mel(two)), ("b", "test", mel([p + 7 for p in two])),  # steps, 2 pitches
+         ("c", "train", mel(three)), ("d", "test", mel([p + 7 for p in three])),  # steps, 3 pitches
+         ("e", "train", mel([50] * 9)), ("f", "test", mel([50] * 9))], tmp_path)  # fmt: skip
+    v1 = dd.find_matches(info)
+    v2 = dd.find_matches(info, min_step_pitches=dd.MIN_STEP_PITCHES)
+    pairs = lambda m: {(r.window_a, r.window_b): r.match_type for r in m.itertuples()}
+    assert pairs(v1) == {(0, 1): "steps", (2, 3): "steps", (4, 5): "both"}
+    assert pairs(v2) == {(2, 3): "steps", (4, 5): "b"}  # identical tokens still count
+    assert v2["exact"].all()
+    assert dd.summarize_matches(info, v2)["pitch_step_only_with_2_or_fewer_pitches"] == 0
+
+
+def test_composition_and_breakdown(tmp_path):
+    info = make_info([("a", "test", mel([30] * 9)), ("b", "test", mel([60, 62, 64, 65, 67, 69, 71, 72]))], tmp_path)
+    c = composition(info, {1}).set_index(["dataset", "measure", "split"])
+    assert c.loc[("original", "1 or 2 different pitches", "test"), "windows"] == 1
+    assert c.loc[("original", "median pitch below 40", "test"), "songs"] == 1
+    assert c.loc[("clean v2", "median pitch below 40", "test"), "windows"] == 0
+    per_query = pd.DataFrame({"window_id": [0, 1], "song_id": ["a", "b"], "ed_expected": [0.5, 1.0], "cnn_expected": [0.0, 1.0]})
+    low, high = query_breakdown(per_query, info, n_resamples=20)
+    assert (low["windows"], low["edit_distance"], low["cnn"]) == (1, 0.5, 0.0) and high["cnn"] == 1.0
