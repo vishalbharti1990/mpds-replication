@@ -413,3 +413,19 @@ Right song on the light edits:
 
 - **Winner:** no clear change on the light edits or on right song in the 16 conditions. Exact window: clear changes on the 4-bar partial copy only. 7 clear and 19 weak changes of places with the CNN.
 - **Tables:** [Phase 2 summary](phase2_summary.md); all values are in `results/phase2/step4/step4_report.md`.
+
+### Phase 2, step 5: retraining (decided Dec 27, 2026, before any retraining)
+Plan: `docs/roadmap/phase2_step5_plan.md`, approved Dec 27, 2026.
+- **Budget cut:** the first draft needed about 12 to 20 A100 hours for its first stage. The new plan is forecast at 4.1 to 6.8. Stop and ask if the forecast goes above 7.5.
+- **Models:** 1a (light copies, random non-copies), 1b (half lookalike non-copies) and 2 (as 1b, with harder copies mixed in). Seed 42, bf16. Compare 1b with 1a, 2 with 1b, and 1a with the current CNN. Model 1 (full precision) is dropped. More seeds are a later decision. Each model is trained, scored and saved before the next one starts.
+- **Stopping and best epoch:** lowest validation loss, earliest on a tie. Stop after 25 epochs without a new lowest loss, or at epoch 100. Same rule for every model, never the test set.
+- **Validation pairs:** made the same way as each model's training pairs, from clean validation songs, drawn once. Losses cannot be compared between models.
+- **Lookalikes:** the 20 most similar training windows from different songs (version A), 50% of non-copies. Left out: listed matches, song pairs that share any listed match, windows with fewer than 8 notes or 3 different pitches, and pairs 80% or more similar on version A, version B or pitch steps.
+- **Harder copies (model 2):** light 25%, key 15% (1-7 semitones), pitch 10% (5-60% of notes, 1-6 semitones), rhythm 10% (5-60% of notes, 0.5-2 times), time shift 10% (0.1-4 beats), partial 20% (2-6 bars, half moved), two edits 10% (key plus rhythm, time shift or partial). Hosts from training songs only. The host song of a partial copy is never its "not a copy" example.
+- **Unseen test:** key change and pitch change are never used together in training, so the combined edit stays unseen as a combination.
+- **Scoring:** 300 fixed step 3 queries (seed 42, from the 921 with all 16 copies), all 16 conditions, all 3,929 originals, fp32 with TF32 off. The current CNN and the step 3 methods are compared on the same 300. Right song is the main score.
+- **Main comparisons:** control, key_5, partial_4_moved and combined. The other 12 conditions are secondary.
+- **Checkpoints:** full checkpoints are deleted only for new, finished runs, after the best weights load and give the saved validation loss again. `checkpoints/e1_seed42/` is never touched.
+- **Known before deciding:** all step 3 and 4 results. Under the stopping rule, the Phase 1 item-split run (E2) would have stopped at epoch 46 (best 0.0076 at epoch 21; epochs 27 to 29 are missing from its log), while its loss later reached 0.0058 at epoch 82. The new models may therefore be trained less than the current CNN.
+- **Limit:** one seed per model, so a gap may be run-to-run variation.
+- **Predictions:** not recorded.

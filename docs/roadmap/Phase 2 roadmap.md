@@ -2,7 +2,7 @@
 
 Dec 26, 2026 · @VISHAL BHARTI
 
-**Progress:** steps 0 to 4 are finished. Step 5 is next. Results are in the [Phase 2 summary](../phase2_summary.md).
+**Progress:** steps 0 to 4 are finished. The step 5 plan is approved; the checks and short test run come first. Results are in the [Phase 2 summary](../phase2_summary.md).
 
 ## Goal
 
@@ -42,7 +42,7 @@ Only steps 3 and 5 need a GPU. Do not start a step until the one before it has p
 | 2. Build harder copies | Do the edits do what their labels say? | No | Every copy differs only as its label says; two examples per condition checked by eye |
 | 3. Score every method | Who survives which edit? | About 1 hour (A100) | Control condition agrees with the step 0 baseline |
 | 4. Vary the pool size | How much does the test change the score? | No | Both methods scored on the same pools |
-| 5. Retrain | Duplicates, training pairs or picture? | Most of the budget | Model 1 trains normally before the others start |
+| 5. Retrain | Do harder training pairs help? | About 4 to 7 hours (A100) | The short test run passes and the forecast is at most 7.5 hours |
 | 6. Close out | What can Paper 1 claim? | No | Summary, decision log and commit done |
 
 ## Step 0: Clean the data
@@ -120,24 +120,31 @@ This shows how far the choice of test alone can move a result. It uses saved CNN
 
 ## Step 5: Retrain, one change at a time
 
-Each model differs from the one it is compared with in one way, so any difference has a clear cause.
+Three models, one seed each (42), all trained in bf16 on clean version 2. The plan is in [phase2_step5_plan.md](phase2_step5_plan.md). It was cut on Dec 27, 2026, before any retraining, because the first draft was too expensive.
 
 | Model | Reads | Copies | Non-copies | Compare with | Tests | Priority |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1a | Pictures | Light | Random | Current CNN | Duplicates in training (same seed, bf16) | Must |
-| 1 | Pictures | Light | Random | 1a | Precision, and variation across 3 seeds | Must |
-| 1b | Pictures | Light | Lookalikes | 1 | Easy non-copies | Must |
-| 2 | Pictures | Harder | Lookalikes | 1b | Easy copies | Must |
-| 3 | Notes | Light | Random | 1 | Picture input, simple training | Optional |
-| 4 | Notes | Harder | Lookalikes | 2 | Picture input, hard training | Optional |
+| 1a | Pictures | Light | Random | Current CNN | Clean retrain | Must |
+| 1b | Pictures | Light | Half lookalikes | 1a | Easy non-copies | Must |
+| 2 | Pictures | Light and harder | Half lookalikes | 1b | Easy copies | Must |
+| 3 | Notes | Light | Random | 1a | Picture input, simple training | Optional |
+| 4 | Notes | Light and harder | Half lookalikes | 2 | Picture input, hard training | Optional |
+
+- **Dropped:** model 1 (full precision). The effect of training precision stays untested.
+- **Stopping:** after 25 epochs without a lower validation loss, or at epoch 100. Validation pairs are made like each model's training pairs, from clean validation songs.
+- **Scoring:** 300 of the step 3 queries on all 16 conditions, in fp32 with TF32 off, against the current CNN and the step 3 methods on the same queries. Main comparisons: control, key_5, partial_4_moved and combined.
+- **Order:** 1a, 1b, 2. Each model is trained, scored and saved before the next one starts.
+- **Unseen test:** key change and pitch change are never combined in training.
+- **Budget:** stop and ask if the forecast goes above 7.5 A100 hours.
+- **Seeds:** more seeds are a later decision. With one seed, results are described as single runs, not as proof of a cause.
 
 **Lookalike non-copies (models 1b, 2 and 4):** taken from different songs only, and never from listed matches. Other sections of the same song are left out, because a repeated section should not be taught as "not a copy".
 
-From model 1 onwards, train in full precision. Use three seeds for every model behind a claim. Models 3 and 4 need a new network and can move to Chapter 2.
+Models 3 and 4 need a new network and can move to Chapter 2.
 
 ### What to do after step 3
 
-Step 3 fits neither of the first two rows exactly: the CNN collapses on some edits and so does each edit distance version, but on different ones. Not decided yet.
+Step 3 fits neither of the first two rows exactly: the CNN collapses on some edits and so does each edit distance version, but on different ones. Decided Dec 27, 2026: run 1a, 1b and 2 with one seed each. The table is the original guide, from before model 1 was dropped.
 
 | If step 3 shows | Then |
 | --- | --- |
@@ -164,7 +171,8 @@ Write your own before scoring. Claude’s guesses are here for comparison.
 
 - **Too few songs after cleaning.** Below 200 songs or 3,000 windows, stop and decide whether to add unused Lakh songs to the test set only.
 - **Broken edits.** Phase 1 found 12 mislabeled copies caused by a silent fallback. The new edit code must fail loudly instead.
-- **Training cost.** The time per training run is not confirmed yet. Time model 1a first, then decide how many models and seeds fit.
+- **Training cost.** The time per training run is not confirmed yet. The short test run measures it, and the forecast is updated after each model.
+- **One seed.** Differences between the new models may be run-to-run variation.
 - **Repeated-note windows.** Some windows repeat one or two notes and may not be real melodies. They are measured, not filtered.
 - **Changing rules after seeing scores.** Cutoffs and predictions go in the decision log before each run. One exception is logged: the 3-pitch rule.
 - **Training pairs.** No model, including 1a, may use a listed match as a “not a copy” pair.
