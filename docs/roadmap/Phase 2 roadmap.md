@@ -39,7 +39,7 @@ Only steps 3 and 5 need a GPU. Do not start a step until the one before it has p
 | --- | --- | --- | --- |
 | 0. Clean the data | Does the Phase 1 result hold without duplicates? | No | No matches left between splits or between different test songs, under the match rule below; Phase 1 rule gives 999; at least 200 test songs and 3,000 windows |
 | 1. Study the CNN’s mistakes | Does it pick lookalikes? | No | Mistakes counted for both methods |
-| 2. Build harder copies | Do the edits do what their labels say? | No | Two examples per condition checked by eye; predictions written |
+| 2. Build harder copies | Do the edits do what their labels say? | No | Every copy differs only as its label says; two examples per condition checked by eye |
 | 3. Score every method | Who survives which edit? | About 1 hour (A100) | Control condition agrees with the step 0 baseline |
 | 4. Vary the pool size | How much does the test change the score? | No | Both methods scored on the same pools |
 | 5. Retrain | Duplicates, training pairs or picture? | Most of the budget | Model 1 trains normally before the others start |
@@ -68,7 +68,7 @@ Many lookalike picks would support the idea that its training non-copies were to
 
 ## Step 2: Build harder copies
 
-Use 1,000 test windows with at least 8 notes, spread across songs. The same windows are used in all 13 conditions.
+Use 1,000 test windows with at least 8 notes, spread as evenly as possible across songs. The same windows are used in all 16 conditions. Only windows where every bar fills 4 beats are used. An edit that is impossible is recorded as skipped, with the reason.
 
 | Condition | Levels | Count |
 | --- | --- | --- |
@@ -76,8 +76,14 @@ Use 1,000 test windows with at least 8 notes, spread across songs. The same wind
 | Key change | 2 or 5 semitones | 2 |
 | Pitch change | 10%, 25%, 50% of notes | 3 |
 | Rhythm change | 10%, 25%, 50% of notes | 3 |
-| Partial copy inside another song | 2, 4, 6 bars | 3 |
+| Time shift | 0.5 or 2 beats later, end cut | 2 |
+| Partial copy inside another song, same position | 2, 4, 6 bars | 3 |
 | Combined | 5-semitone key change plus 25% pitch change | 1 |
+| Partial copy, moved | The same 4 bars and host, at a different bar | 1 |
+
+The time shifts were added after step 1, and the moved partial copy while planning step 2, both before any scoring.
+
+The exact rules are in the [decision log](../decision_log.md).
 
 ## Step 3: Score every method
 
@@ -85,6 +91,12 @@ Each method searches all clean test originals. Report both scores, exact window 
 
 - Edit distance, 3-grams and best-section matching, each on exact pitches and on pitch steps
 - The current CNN in full precision, unchanged
+
+**Main score:** exact window, except for the partial copies (conditions 12-14 and 16), where right song is the main score. Neighboring windows share 4 bars, so a partial copy can match two windows equally well. Both scores are always reported.
+
+**Control:** compare it with the step 0 per-query scores on the same windows, not with the average over all 3,929.
+
+**Skipped queries:** conditions skip different queries, so also compare them on the queries that have all 16 copies.
 
 ## Step 4: Vary the pool size
 

@@ -290,3 +290,21 @@ All D1–D19 defaults are encoded in `config.yaml`.
 - **Why:** a repeated section of the same song should not be taught as "not a copy".
 - **Known before deciding:** most CNN mistakes are same-song picks (step 1), so these non-copies do not target them directly.
 
+### Phase 2, step 2: the harder copies (definitions fixed Dec 26, 2026, before running)
+- **Queries:** 1,000 windows from the version 2 clean test set, 8+ notes, seed 42, one per song in turn. Every bar must fill 4 beats (within 0.05). The 10 known mislabeled copies are left out. Fewer than 1,000: stop.
+- **16 conditions:** 1 control; 2-3 key change by 2 or 5 semitones; 4-6 pitch change of 10, 25 or 50% of notes; 7-9 rhythm change of 10, 25 or 50% of notes; 10-11 time shift by 0.5 or 2 beats; 12-14 partial copy of 2, 4 or 6 bars; 15 combined; 16 the 4-bar partial copy, moved.
+- **Added after step 1, before any scoring:** the time shifts (10-11). Condition 16 was added while planning step 2, also before any scoring.
+- **Levels are nested.** Number of notes = rounded, at least 1.
+- **Key change:** one random direction per query, the same for 2 and 5 semitones when both fit in 0-127.
+- **Pitch change:** 1-4 semitones, up or down.
+- **Rhythm change:** a note becomes 0.5, 1.5 or 2 times as long, by at least 0.1 beat. The next unchosen element absorbs the difference. A directly following note starts earlier or later but ends in place, and is recorded as absorbing. Chosen notes next to each other move together.
+- **Time shift:** one rest added at the start, and the end cut at 8 bars.
+- **Partial copy:** hosts are version 2 validation windows under the same rules, each used once, one per query. The copied bars have at least 2 notes per bar on average and stay at their original position. The host keeps notes outside them.
+- **Condition 16:** the same 4 bars and host as condition 13, at a different random bar. Comparing the two shows the effect of position alone.
+- **Combined:** condition 3 plus condition 5, with the same direction, notes and shifts.
+- **Control exception:** existing copies are used as they are, so `remove` copies are shorter than 8 bars.
+- **No fallbacks:** an impossible edit is recorded as skipped, with the reason.
+- **Reported without CNN scoring:** edit distance (raw notes, version A, and pitch steps) to the original and to the closest window of a wrong song. This partly shows edit distance's step 3 result, so the conditions are not changed after seeing it.
+- **Main score in step 3:** right song for the partial copies (12-14 and 16), exact window for the rest. Both are reported everywhere.
+- **Predictions:** not recorded.
+- **Limits:** in the time shifts, rests and notes are not re-split at the new bar lines, a best case for edit distance on raw notes. Partial copies 12-14 keep their position, a best case for the CNN. Queries with 8-11 notes can never have a 6-bar copy.

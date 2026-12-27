@@ -49,6 +49,7 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `src/check_rest_and_duplicates.py` | Rest and duplicate checks from Phase 1 |
 | `src/study_mistakes.py` | Phase 2 step 1: the mistakes of both methods |
 | `src/right_song.py` | Exact-window and right-song scores on all test sets |
+| `src/harder_copies.py` | Phase 2 step 2: the 16 kinds of copies, and their checks |
 
 **On Google Drive only**
 
@@ -63,6 +64,7 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `results/phase2/step0/` | Clean data version 1 (sensitivity check) and its results |
 | `results/phase2/step1/` | Phase 2 step 1 outputs |
 | `results/phase2/right_song/` | Both scores on all test sets (cell 29) |
+| `results/phase2/step2/` | The harder copies (made when cells 30-35 run) |
 
 ## The experiment
 
