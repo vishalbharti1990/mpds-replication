@@ -194,8 +194,8 @@ All D1–D19 defaults are encoded in `config.yaml`.
 | Gap, with 95% interval | no prediction | 12.16 points (95% CI 10.42 to 14.20) |
 
 - **Checks:** Phase 1 rule gives 999: PASS | Full test 96.96% / 83.26%: PASS | No matches left: PASS | Copies and rows line up: PASS | Original files unchanged: PASS
-- **10 example pairs checked by eye:** ____ same, ____ unsure, ____ different
-- **Conclusion:** ____
+- **10 example pairs checked by eye:** 10 same (6 exact, 2 different octave/key and 2 have small changes(timing/extra note)), 0 unsure, 0 different
+- **Conclusion** (written after version 2): On the duplicate-free test set (version 2, 3,929 windows), edit distance still beats the CNN: 98.12% vs 85.88%, gap 12.24 points (95% CI 10.53 to 14.15). Version 1 is close (gap 12.16). Duplicates do not explain the gap. Random test sets of the same size give a gap of 13.36 (11.94 to 14.61), so the drop from 13.70 is not clearly more than chance. Wrong "not a copy" training pairs were rare in version 2 (7 of 1,686,412). The CNN was not retrained.
 
 ### Step 0 diagnostics (Dec 26, 2026, added AFTER seeing the step 0 results)
 - **Why:** the largest duplicate group (109 songs) may be a chain of windows that repeat one or two notes.
@@ -219,16 +219,19 @@ All D1–D19 defaults are encoded in `config.yaml`.
 
 | Version 2 result | Value |
 | --- | --- |
-| Test songs / windows | ____ / ____ |
-| Training windows | ____ |
-| Validation windows | ____ |
-| Wrong "not a copy" training pairs up to `best.pt` | ____ |
-| Edit distance, clean test, expected top-1 (95% CI) | ____ |
-| CNN, clean test, expected top-1 (95% CI) | ____ |
-| Gap, points (95% CI) | ____ |
-| Random draws of the same size: edit distance / CNN / gap | ____ / ____ / ____ |
-| Queries with 1-2 different pitches: edit distance / CNN | ____ / ____ |
-| Queries with 3 or more: edit distance / CNN | ____ / ____ |
+| Test songs / windows | 262 / 3,929 |
+| Training windows | 37,687 |
+| Validation windows | 4,317 |
+| Wrong "not a copy" training pairs up to `best.pt` | 7 of 1,686,412 (0.000415%) |
+| Edit distance, clean test, expected top-1 (95% CI) | 98.12% (97.71 to 98.54) |
+| CNN, clean test, expected top-1 (95% CI) | 85.88% (83.97 to 87.60) |
+| Gap, points (95% CI) | 12.24 (10.53 to 14.15) |
+| Random draws of the same size: edit distance / CNN / gap | 97.29% / 83.94% / 13.36 (means of 200 draws) |
+| Queries with 1-2 different pitches: edit distance / CNN | 95.16% / 66.94% (124 windows, 54 songs; gap 28.23, 20.66 to 37.29) |
+| Queries with 3 or more: edit distance / CNN | 98.22% / 86.50% (3,805 windows, 254 songs; gap 11.72, 9.97 to 13.71) |
 
-- **Checks:** Phase 1 rule gives 999: ____ | Full test 96.96% / 83.26%: ____ | All clean-data checks: ____ | Original and version 1 files unchanged: ____
-
+- **Checks:** Phase 1 rule gives 999: PASS | Full test 96.96% / 83.26%: PASS | All clean-data checks: PASS (8 of 8) | Original and version 1 files unchanged: PASS
+- **Ranges of the random draws:** edit distance 96.45 to 98.26, CNN 82.18 to 85.70, gap 11.94 to 14.61.
+- **Limits found in version 2 (no rule change):**
+  - 10 of the 12 known mislabeled copies are still in the test set (version 1: 6).
+  - 14 exact matches remain in windows under 8 notes.
