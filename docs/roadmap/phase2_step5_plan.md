@@ -20,7 +20,7 @@ One seed each (42), all in bf16. **Order: 1a, then 1b, then 2.** Each model is t
 
 ## 1. Time
 
-**From the logs:** E2 (same network, settings and GPU type, random window split) took 62.2 to 67.8 s per epoch, median 63.9 s, over 80 logged epochs. The current CNN's own log (E1) is only on Drive and has not been seen; the first cell prints it. Scaled to the smaller clean data, expect about **58 s per epoch**.
+**From the logs:** E2 (same network, settings and GPU type, random window split) took 62.2 to 67.8 s per epoch, median 63.9 s, over 80 logged epochs. The current CNN's own log (E1) gives 62.2 to 68.0 s, median 63.9 s, and 1.78 hours in total (cell 50). Scaled to the smaller clean data, expect about **58 s per epoch**.
 
 **A100 hours for all three models:**
 
@@ -32,8 +32,8 @@ One seed each (42), all in bf16. **Order: 1a, then 1b, then 2.** Each model is t
 | Scoring, 3 models | 0.85 | 0.85 | 0.85 |
 | **Total** | **4.1** | **5.1** | **6.8** |
 
-- **Epoch 46** is where E2 would have stopped under the new rule, going by its log (three epochs, 27 to 29, are missing from it).
-- **Epoch 66** is the current CNN's best epoch (41) plus 25. It is the latest it could have stopped.
+- **Epoch 66** is where the current CNN would have stopped, with the same best epoch (41). E2 would have run all 100. Both come from the full logs on Drive (cell 50).
+- **Epoch 46** is an early-stop example only. It was first given as E2's stopping point, which was wrong: that used a notebook copy of the log with epochs 27 to 29 missing.
 - **Model 2** may be slower, because it makes copies during training. If its epochs take 25% longer (*assumed*), add 0.2 to 0.4 hours. In the worst case that is about 7.2 hours.
 
 **Limit: 7.5 hours.** The forecast is the hours used so far, plus the remaining work at the measured speed with every remaining run going to 100 epochs. It is updated after the test run and after each model. If it is above 7.5, the next cell stops and we decide.
@@ -69,6 +69,20 @@ The other song's window is shown as its original or its copy, with a 50% chance 
 The same steps, on validation songs only, give the validation lookalikes.
 
 **Before training,** the notebook shows how similar the lookalikes are, how many windows have none, how often the most-used one appears, and 20 example pairs. If they look like the same tune, stop.
+
+### Changing this rule (Dec 27, 2026, before any training)
+
+Cell 51 showed two problems. All 10 of the closest pairs looked like the same tune under another song ID, at 74 to 79% similarity. And half of all lookalikes were below 23%, so many are barely alike. The rule above is therefore replaced once, in this order:
+
+1. **Examples (cell 51b).** 5 random song pairs at each level from 75-80% down to 45-50%, shown by their most similar windows. A song pair's level is its highest similarity on raw notes, pitches only or pitch steps. The user marks the same tunes.
+2. **Cutoff.** The lower edge of the lowest level with a marked same tune.
+3. **Song pairs.** Two songs at or above the cutoff on **any** of the three measures are never lookalikes for each other. Pitch steps catch the same tune in another key. Song pairs with a listed match stay left out.
+4. **How lookalikes are found (cell 51c).** Three ways: raw notes, pitches only, and picture overlap (the step 1 measure). The current CNN scores the same 1,000 training windows with one of their 20 lookalikes under each way, and with a random window. The way with the most pairs taken for copies (score above 0) wins; an exact tie goes to the higher median score. If the 95% interval of the gap includes zero, that is reported.
+5. The cutoff and the way are logged before training, and are not changed after any test score.
+
+Cell 51b also counts the training windows that keep enough lookalikes, and the training and test songs that look alike below 90%. That last count is a report only: the clean dataset and earlier results stay as they are.
+
+**Limits:** 5 examples per level can miss a same tune. The CNN used to choose was trained on these same songs, so its mistakes may be rarer here than on new ones.
 
 ## 4. Harder copies (model 2)
 
@@ -114,7 +128,7 @@ Each time a training window is used, a new copy is drawn. The draw depends only 
 - Hosts for model 2's validation copies leave out the 1,000 validation windows that step 2 used in the test copies.
 - Validation losses cannot be compared between models, because the pairs differ in difficulty.
 
-**Known effect of stopping early:** the validation loss is noisy. E2 would have stopped at epoch 46 with a best loss of 0.0076 at epoch 21. Without the rule, its loss reached 0.0058 at epoch 82. So the new models may be trained less than the current CNN. The first cell applies the rule to the E1 log, to show where the current CNN would have stopped.
+**Known effect of stopping early:** the validation loss is noisy. Even so, on the full logs (cell 50) the rule keeps the same best epoch for both earlier runs: 41 for the current CNN, which would have stopped at 66, and 82 for E2, which would have run all 100. A new run could still stop too early.
 
 ## 6. What stays the same and what changes
 

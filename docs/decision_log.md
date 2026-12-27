@@ -426,6 +426,12 @@ Plan: `docs/roadmap/phase2_step5_plan.md`, approved Dec 27, 2026.
 - **Scoring:** 300 fixed step 3 queries (seed 42, from the 921 with all 16 copies), all 16 conditions, all 3,929 originals, fp32 with TF32 off. The current CNN and the step 3 methods are compared on the same 300. Right song is the main score.
 - **Main comparisons:** control, key_5, partial_4_moved and combined. The other 12 conditions are secondary.
 - **Checkpoints:** full checkpoints are deleted only for new, finished runs, after the best weights load and give the saved validation loss again. `checkpoints/e1_seed42/` is never touched.
-- **Known before deciding:** all step 3 and 4 results. Under the stopping rule, the Phase 1 item-split run (E2) would have stopped at epoch 46 (best 0.0076 at epoch 21; epochs 27 to 29 are missing from its log), while its loss later reached 0.0058 at epoch 82. The new models may therefore be trained less than the current CNN.
+- **Known before deciding:** all step 3 and 4 results. **Corrected after cell 50:** under the 25-epoch rule the current CNN would have stopped at epoch 66 with the same best epoch (41, loss 0.0080), and the item-split run (E2) would have run all 100 (best epoch 82, loss 0.0058). An earlier note here said E2 would stop at 46; it used a copy of the log with three epochs missing.
 - **Limit:** one seed per model, so a gap may be run-to-run variation.
 - **Predictions:** not recorded.
+
+**Lookalike rule reopened (Dec 27, 2026, before any training).** The user saw that a lookalike was the same tune (windows 23635 and 23630 with 38510, similarity 0.78). All 10 closest pairs looked like this, and the median lookalike similarity was only 0.227.
+- **Procedure, fixed before the examples were seen:** the user marks example song pairs at 45 to 80%. The cutoff is the lower edge of the lowest level with a marked same tune. Song pairs at or above it on raw notes, pitches only **or** pitch steps are left out completely.
+- **How lookalikes are found:** raw notes, pitches only or picture overlap, whichever the current CNN most often takes for copies (1,000 training pairs each, plus 1,000 random). An exact tie goes to the higher median score.
+- **No test scores are used.** Similar training and test songs below 90% are counted for the report only.
+- **Cutoff and way:** not chosen yet.
