@@ -340,3 +340,16 @@ All D1–D19 defaults are encoded in `config.yaml`.
 Limits found (no definition changed):
 - **Rhythm changes mostly shorten notes.** In the examples, most changed notes got shorter, probably because there is rarely room after a note to lengthen it. The split has not been counted yet; count it in step 3. Conditions 7-9 mainly test shorter notes.
 - **Some copies give the CNN the same picture as the original:** 51 control, 23 at rhythm 10% and 2 at rhythm 25%. No other condition has any.
+
+### Phase 2, step 3: scoring (definitions fixed Dec 26, 2026, before scoring)
+Plan: `docs/roadmap/phase2_step3_plan.md`.
+- **Queries and candidates:** the 1,000 step 2 queries against all 3,929 version 2 clean test originals. Skipped copies are left out of their condition.
+- **Main score (changed before scoring):** right song for all 16 conditions, exact window second everywhere. This replaces the step 2 entry, which made exact window the main score outside the partial copies.
+- **Methods:** edit distance on raw notes (version A), pitch steps, and pitches only; combined (the higher of raw notes and pitch steps, no weighting); Ukkonen 3-grams on raw notes and pitch steps; best-section local alignment on notes (pitch and length, no rests) and on pitch steps (match +2, mismatch -1, gap -1, not tuned, ranked by the score itself); the CNN in fp32 with TF32 off, unchanged.
+- **Added after step 2:** edit distance on pitches only (to test whether rests and lengths rescue raw notes after a key change) and the combined method. The combined method was chosen knowing it would probably do well.
+- **Fewer than 2 notes:** no pitch steps, similarity 0.
+- **CNN control check:** every control score within 0.001 of the saved Phase 1 logit, and both accuracies within 0.1 points. Otherwise stop before the other conditions. If only the 0.001 limit fails, the size of the differences is shown and the limit is not loosened without a new decision.
+- **Marking the best:** per condition, the best method and every method whose gap to it has a 95% interval that includes zero.
+- **Query sets:** all built copies; the 921 with all 16; without copies whose picture is identical to the original.
+- **Predictions:** not recorded.
+

@@ -14,7 +14,7 @@ PhD research project. We replicated "Music Plagiarism Detection Based on a Siame
 - Put reusable code in `src/`. Keep notebook cells short and safe to rerun. Phase 2 uses a new notebook, `phase2.ipynb`.
 - Fix cutoffs and predictions in `docs/decision_log.md` before a run. Do not change them after seeing scores.
 - Do not ask the user for predictions. In the decision log, write "not recorded".
-- Report two scores everywhere: **exact window** and **right song** (any window from the correct song counts). Right song was added after seeing step 1 results.
+- Report two scores everywhere: **exact window** and **right song** (any window from the correct song counts). Right song was added after seeing step 1 results. From step 3, right song is the main score.
 - Do not start GPU work or training without asking. Save after each condition so a disconnect loses nothing.
 - Explain things in short, plain language.
 - Commit only when the user asks.
@@ -38,6 +38,7 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `docs/roadmap/Phase 2 roadmap.md` | The current plan |
 | `docs/phase2_summary.md` | Phase 2 results so far |
 | `docs/roadmap/phase2_step0_plan.md` | Rules and definitions for the clean data |
+| `docs/roadmap/phase2_step1_plan.md`, `phase2_step2_plan.md` | Records of steps 1 and 2 |
 | `notebooks/phase2.ipynb` | Phase 2 notebook |
 | `src/dedup.py`, `src/dedup_v2.py` | Duplicate removal, and version 1 vs version 2 comparison |
 | `docs/phase1_summary.md` | Final Phase 1 numbers. Local copy of `results/phase1/phase1_summary.md` on Drive |
@@ -50,6 +51,8 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `src/study_mistakes.py` | Phase 2 step 1: the mistakes of both methods |
 | `src/right_song.py` | Exact-window and right-song scores on all test sets |
 | `src/harder_copies.py` | Phase 2 step 2: the 16 kinds of copies, and their checks |
+| `src/score_methods.py` | Phase 2 step 3: every method on all 16 conditions |
+| `docs/roadmap/phase2_step3_plan.md` | Rules and definitions for step 3 |
 
 **On Google Drive only**
 
@@ -65,6 +68,7 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `results/phase2/step1/` | Phase 2 step 1 outputs |
 | `results/phase2/right_song/` | Both scores on all test sets (cell 29) |
 | `results/phase2/step2/` | The harder copies (cells 30-35) |
+| `results/phase2/step3/` | Step 3 scores and report (cells 36-43) |
 
 ## The experiment
 

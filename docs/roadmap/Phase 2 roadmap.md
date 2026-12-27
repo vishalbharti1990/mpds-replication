@@ -64,6 +64,8 @@ Remove duplicate songs once, and use the clean data everywhere afterwards. The o
 
 Look at every query where the CNN ranked a wrong window first, on the clean test set. Report how many wrong picks come from the same song, how many share four bars with the original, and how similar they are to it. Do the same for edit distance.
 
+The record of this step is in [phase2_step1_plan.md](phase2_step1_plan.md).
+
 Many lookalike picks would support the idea that its training non-copies were too easy.
 
 ## Step 2: Build harder copies
@@ -83,18 +85,23 @@ Use 1,000 test windows with at least 8 notes, spread as evenly as possible acros
 
 The time shifts were added after step 1, and the moved partial copy while planning step 2, both before any scoring.
 
-The exact rules are in the [decision log](../decision_log.md).
+The exact rules are in the [step 2 plan](phase2_step2_plan.md) and the [decision log](../decision_log.md).
 
 ## Step 3: Score every method
 
-Each method searches all clean test originals. Report both scores, exact window and right song, with 95% intervals resampled by song.
+Each method searches all clean test originals with the 1,000 step 2 queries. The approved plan is in [phase2_step3_plan.md](phase2_step3_plan.md).
 
-- Edit distance, 3-grams and best-section matching, each on exact pitches and on pitch steps
+- Edit distance on raw notes, on pitch steps and on pitches only
+- Combined: the higher of the raw-note and pitch-step edit similarities
+- 3-grams on raw notes and on pitch steps
+- Best-section matching on notes and on pitch steps
 - The current CNN in full precision, unchanged
 
-**Main score:** exact window, except for the partial copies (conditions 12-14 and 16), where right song is the main score. Neighboring windows share 4 bars, so a partial copy can match two windows equally well. Both scores are always reported.
+Edit distance on pitches only and the combined method were added after step 2.
 
-**Control:** compare it with the step 0 per-query scores on the same windows, not with the average over all 3,929.
+**Main score:** right song for all 16 conditions, with exact window as the second score everywhere. Decided before scoring.
+
+**Control:** the CNN's control scores must match the saved Phase 1 scores before the other conditions are scored.
 
 **Skipped queries:** conditions skip different queries, so also compare them on the queries that have all 16 copies.
 
