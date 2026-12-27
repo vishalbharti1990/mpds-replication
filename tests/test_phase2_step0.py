@@ -12,6 +12,13 @@ import pandas as pd
 import pytest
 
 import src.dedup as dd
+from src.check_group_and_pool import (
+    draw_songs,
+    few_pitch_step_match,
+    pool_control,
+    sample_group_links,
+    split_group,
+)
 from src.check_rest_and_duplicates import label_similarity
 from src.check_training_labels import (
     PairLookup,
@@ -398,3 +405,43 @@ def test_unused_lakh_count(tmp_path, config):
     assert r["songs_passing_screening"] == sum(int(p.stem) % 2 for p in order[5:])
     with pytest.raises(RuntimeError, match="STOP"):
         count_unused(cfg, tmp_path / "m.csv", tmp_path / "o2.json", files_examined=6)
+
+
+# --- Diagnostics after step 0 -----------------------------------------
+
+
+def test_stricter_rule_breaks_a_repeated_note_chain(tmp_path):
+    real = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76]
+    info = make_info(
+        [("a", "train", mel([40] * 10)), ("a", "train", mel([41] * 12)),
+         ("b", "test", mel([80] * 10)), ("b", "test", mel([81] * 12)),
+         ("c", "train", mel(real)), ("c", "train", mel(real[::-1])),
+         ("d", "test", mel(real)), ("d", "test", mel(real[::-1]))], tmp_path)  # fmt: skip
+    m = dd.find_matches(info)
+    weak = few_pitch_step_match(info, m)
+    assert set(zip(m.loc[weak, "song_a"], m.loc[weak, "song_b"])) == {("a", "b")}
+    links = dd.link_songs(info, m)
+    groups = dd.group_songs(info, links, 50)
+    status, _ = dd.clean_windows(info, m, groups)
+    gid = int(groups.loc[groups["song_id"] == "a", "group_id"].iloc[0])
+    s = sample_group_links(info, m, links, groups, group_id=gid)
+    assert s["links"] == s["links_resting_only_on_weak_pitch_step_matches"] == 1
+    assert [w["different_pitches"] for w in s["samples"][0]["windows"]] == [1, 1]
+    r = split_group(info, m, groups, status, group_id=gid)
+    assert r["new_groups_from_old_group"] == [] and r["old_group_songs_no_longer_grouped"] == 2
+    assert r["change_for_old_group_songs"]["test"] == {"songs_back": 1, "windows_back": 2, "windows_newly_dropped": 0}
+    assert r["clean_windows_under_stricter_rule"] == {"train": 4, "val": 0, "test": 2}
+
+
+def test_draw_takes_whole_songs_near_the_target():
+    songs = np.array([f"s{i // 7}" for i in range(700)])
+    idx = draw_songs(songs, 300, np.random.default_rng(0))
+    assert abs(len(idx) - 300) <= 3 and len(idx) % 7 == 0
+    assert len(draw_songs(songs, 10_000, np.random.default_rng(0))) == 700
+
+
+def test_pool_control(tmp_path):
+    build_drive(tmp_path)
+    draws, s = pool_control(tmp_path / "results", target_windows=20, n_draws=5)
+    assert len(draws) == 5 and s["full_pool"]["cnn"] == 1.0 and s["cnn"]["mean"] == 1.0
+    assert (draws["windows"] == 20).all() and s["original_test_windows"] == 32

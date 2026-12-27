@@ -184,15 +184,21 @@ All D1–D19 defaults are encoded in `config.yaml`.
 
 | Question | My prediction | Result |
 | --- | --- | --- |
-| Clean test songs (from 327) | around 250 | ____ |
-| Clean test windows (from 5,112) | 4500 | ____ |
-| Clean training windows (from 41,132) | 35000 | ____ |
-| Clean validation windows (from 5,204) | 4600 | ____ |
-| Wrong "not a copy" training pairs up to `best.pt`, % | no prediction (first wrote "5-8% up"; withdrawn as unclear) | ____ |
-| Edit distance on clean test, expected top-1 | 5 to 10 points down: about 87 to 92% | ____ |
-| CNN on clean test, expected top-1 | 5 to 8 points up: about 88 to 91% | ____ |
-| Gap, with 95% interval | no prediction | ____ |
+| Clean test songs (from 327) | around 250 | 255 |
+| Clean test windows (from 5,112) | 4500 | 3,800 |
+| Clean training windows (from 41,132) | 35000 | 35,957 |
+| Clean validation windows (from 5,204) | 4600 | 4,027 |
+| Wrong "not a copy" training pairs up to `best.pt`, % | no prediction (first wrote "5-8% up"; withdrawn as unclear) | 0.0011% (19 of 1,686,412; epochs 0 to 40) |
+| Edit distance on clean test, expected top-1 | 5 to 10 points down: about 87 to 92% | 98.16% (95% CI 97.73 to 98.57) |
+| CNN on clean test, expected top-1 | 5 to 8 points up: about 88 to 91% | 86.00% (95% CI 84.06 to 87.69) |
+| Gap, with 95% interval | no prediction | 12.16 points (95% CI 10.42 to 14.20) |
 
-- **Checks:** Phase 1 rule gives 999: ____ | Full test 96.96% / 83.26%: ____ | No matches left: ____ | Copies and rows line up: ____ | Original files unchanged: ____
+- **Checks:** Phase 1 rule gives 999: PASS | Full test 96.96% / 83.26%: PASS | No matches left: PASS | Copies and rows line up: PASS | Original files unchanged: PASS
 - **10 example pairs checked by eye:** ____ same, ____ unsure, ____ different
 - **Conclusion:** ____
+
+### Step 0 diagnostics (Dec 26, 2026, added AFTER seeing the step 0 results)
+- **Why:** the largest duplicate group (109 songs) may be a chain of windows that repeat one or two notes.
+- **Stricter rule, diagnostic only:** pitch-step-only matches need at least 3 different pitches in both windows. Version B matches are unchanged. The clean dataset is not changed.
+- **Pool-size control:** 200 random sets of whole songs from the original 5,112 test windows, each close to the clean test size (3,800), seed 42. Report mean and range of expected top-1.
+
