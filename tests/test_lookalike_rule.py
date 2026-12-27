@@ -138,3 +138,21 @@ def test_report_against_another_split_and_saving(data, tmp_path):
     assert all(np.array_equal(again[k], songs[k]) for k in songs)
     with pytest.raises(ValueError, match="other songs"):
         lr.load_songs(tmp_path / "s.npz", test)
+
+
+def test_final_lookalikes_agree_with_a_plain_version(data):
+    notes, _, songs, linked = data
+    out = lr.left_out(songs, linked, 0.65)
+    ids = notes.windows.ids[notes.rows]
+    for way in lr.WAYS:
+        table = lr.final_lookalikes(notes, songs, linked, 0.65, way, k=5, chunk=13)
+        assert lr.final_problems(notes, table, 0.65) == []
+        full = notes.compare(way, slice(None), notes)
+        for i in range(len(notes)):
+            options = [j for j in range(len(notes)) if not out[notes.song[i], notes.song[j]]]
+            want = sorted(options, key=lambda j: (-full[i, j], j))[:5]
+            assert table[table["window_id"] == ids[i]]["other_id"].tolist() == ids[want].tolist()
+    pairs = hp.PairSet(notes.windows, "2", table, hp.SEED)
+    assert hp.check_epoch(pairs)["problems"] == {}
+    broken = table.assign(other_id=table["window_id"])
+    assert lr.final_problems(notes, broken, 0.65)

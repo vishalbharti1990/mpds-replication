@@ -434,4 +434,10 @@ Plan: `docs/roadmap/phase2_step5_plan.md`, approved Dec 27, 2026.
 - **Procedure, fixed before the examples were seen:** the user marks example song pairs at 45 to 80%. The cutoff is the lower edge of the lowest level with a marked same tune. Song pairs at or above it on raw notes, pitches only **or** pitch steps are left out completely.
 - **How lookalikes are found:** raw notes, pitches only or picture overlap, whichever the current CNN most often takes for copies (1,000 training pairs each, plus 1,000 random). An exact tie goes to the higher median score.
 - **No test scores are used.** Similar training and test songs below 90% are counted for the report only.
-- **Cutoff and way:** not chosen yet.
+- **Marks:** at first the user marked no pair, looking for exact matches. Claude then asked about A5, B1 and C4 and explained that a later start or different timing still counts. The user marked A5 (75-80%) and B1 (70-75%). C4 (65-70%) was not marked.
+- **Cutoff: 65%** on any of the three measures (user's decision, Dec 27, 2026, before cell 51c was run). It leaves out 22,279 song pairs, 0.81%, besides those with a listed match.
+- **Why not 70%:** the rule above gives 70% (7,365 song pairs, 0.27%), which was logged first. The user lowered it by one level, because same tunes were found right down to the 70-75% level and 5 examples per level are too few to rule them out just below it.
+- **Limit:** with 5 examples per level, some same tunes below 65% may remain.
+- **Cell 51c, taken for copies by the current CNN (1,000 pairs each):** picture overlap 7.3% (5.78 to 8.94), pitches only 6.2% (4.76 to 7.72), raw notes 2.3% (1.41 to 3.26), random windows 0.0%.
+- **Way of finding lookalikes: picture overlap,** by the rule above. It is not clearly ahead of pitches only: gap 1.1 points (-0.99 to 3.15). Both are ahead of raw notes.
+- **Limits:** picture overlap is close to what the CNN sees, so these are hard for the CNN and do not always sound alike. They depend on notes being at the same time and pitch.

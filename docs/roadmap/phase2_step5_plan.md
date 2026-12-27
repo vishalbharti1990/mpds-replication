@@ -82,6 +82,8 @@ Cell 51 showed two problems. All 10 of the closest pairs looked like the same tu
 
 Cell 51b also counts the training windows that keep enough lookalikes, and the training and test songs that look alike below 90%. That last count is a report only: the clean dataset and earlier results stay as they are.
 
+**Cutoff: 65%,** decided before cell 51c. A5 (75-80%) and B1 (70-75%) were marked as the same tune, so step 2 gives 70%. The user lowered it by one level as a margin, because 5 examples per level are too few to rule out same tunes just below. **Way: picture overlap.** The current CNN took 7.3% of its pairs for copies, against 6.2% for pitches only, 2.3% for raw notes and 0.0% for random windows. The gap to pitches only is not clear (1.1 points, -0.99 to 3.15). Everything else in section 3 stays: 20 lookalikes per window, 50% of non-copies, and the same steps for validation.
+
 **Limits:** 5 examples per level can miss a same tune. The CNN used to choose was trained on these same songs, so its mistakes may be rarer here than on new ones.
 
 ## 4. Harder copies (model 2)

@@ -307,6 +307,47 @@ def sample_pairs(
                       **{m: [notes.pair(m, i, j) for i, j in zip(out["i"], out["j"])] for m in MEASURES})  # fmt: skip
 
 
+def final_lookalikes(
+    notes: Notes, songs: dict[str, np.ndarray], linked: np.ndarray, cutoff: float, way: str,
+    k: int = hp.N_LOOKALIKES, chunk: int = 512,
+) -> pd.DataFrame:  # fmt: skip
+    """The k closest windows from allowed songs for every window, in the format `hard_pairs.PairSet` reads."""
+    allowed = ~left_out(songs, linked, cutoff)
+    ids = notes.windows.ids[notes.rows]
+    order_bias = np.arange(len(notes)) * 1e-12  # equal similarity: the first window in song order
+    parts = []
+    for start in range(0, len(notes), chunk):
+        picks = np.arange(start, min(start + chunk, len(notes)))
+        sims = np.where(allowed[notes.song[picks]][:, notes.song], notes.compare(way, picks, notes), -1.0).astype(np.float64)
+        key = order_bias - sims
+        size = min(k, len(notes))
+        best = np.argpartition(key, size - 1, axis=1)[:, :size]
+        best = np.take_along_axis(best, np.argsort(np.take_along_axis(key, best, axis=1), axis=1), axis=1)
+        found = np.take_along_axis(sims, best, axis=1)
+        keep = found >= 0
+        parts.append(pd.DataFrame({
+            "window_id": np.repeat(ids[picks], size)[keep.ravel()], "rank": np.tile(np.arange(1, size + 1), len(picks))[keep.ravel()],
+            "other_id": ids[best].ravel()[keep.ravel()], "similarity": found.ravel()[keep.ravel()],
+        }))  # fmt: skip
+    return pd.concat(parts, ignore_index=True)
+
+
+def final_problems(notes: Notes, table: pd.DataFrame, cutoff: float, n: int = 5000) -> list[str]:
+    """Recheck saved lookalikes: song links for all of them, and all three measures for n random ones."""
+    w = notes.windows
+    place = {int(w.ids[r]): x for x, r in enumerate(notes.rows)}
+    i = np.array([place[int(x)] for x in table["window_id"]])
+    j = np.array([place[int(x)] for x in table["other_id"]])
+    bad = {
+        "same or linked song": sum(w.songs[notes.rows[b]] in w.linked(int(notes.rows[a])) for a, b in zip(i, j)),
+        "listed match": sum((int(notes.rows[a]), int(notes.rows[b])) in w.matched for a, b in zip(i, j)),
+        "repeated": int(table.duplicated(["window_id", "other_id"]).sum()),
+    }
+    sample = np.random.default_rng(hp.SEED).permutation(len(table))[:n]
+    bad["at or above the cutoff"] = sum(max(notes.pair(m, i[x], j[x]) for m in MEASURES) >= cutoff - EPS for x in sample)
+    return [f"{name}: {count}" for name, count in bad.items() if count]
+
+
 def score_pairs(
     model: Any, notes: Notes, pairs: pd.DataFrame, device: Any, batch: int = 50, log: Callable[[str], None] = print
 ) -> np.ndarray:
