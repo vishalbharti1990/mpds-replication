@@ -9,7 +9,7 @@ import torch.nn as nn
 from src import hard_pairs as hp
 from src import lookalike_rule as lr
 from src import study_mistakes as sm
-from tests.test_phase2_step5 import CONFIG, frame, match_table
+from test_phase2_step5 import CONFIG, frame, match_table
 
 QUIET = {"log": lambda _: None}
 
