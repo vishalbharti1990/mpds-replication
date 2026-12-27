@@ -112,10 +112,10 @@ Write your own before scoring. Claude’s guesses are here for comparison.
 
 | Question | Claude’s guess | Your guess | Result |
 | --- | --- | --- | --- |
-| CNN on the clean test set | 85 to 87% |  |  |
+| CNN on the clean test set | 85 to 87% |  | 85.88% |
 | Key change | Exact pitches fail; pitch steps barely drop; CNN drops sharply |  |  |
 | Partial copy | Best-section matching wins; CNN drops sharply |  |  |
-| Wrong labels in training | Well under 1% |  |  |
+| Wrong labels in training | Well under 1% |  | 0.000415% |
 
 ## Risks
 

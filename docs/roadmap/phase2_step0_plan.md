@@ -1,6 +1,18 @@
 # Phase 2 step 0 plan: build a duplicate-free dataset
 
-Dec 26, 2026 · Status: approved Dec 26, 2026, with the changes below included. Code written, not yet run on the real data.
+Dec 26, 2026 · Status: **complete.** Approved, run and checked on Dec 26, 2026. This plan is now a record; step 0 is closed.
+
+## Outcome
+
+| Clean version 2 test set (262 songs, 3,929 windows) | Expected top-1 (95% interval) |
+| --- | --- |
+| Edit distance | 98.12% (97.71 to 98.54) |
+| CNN | 85.88% (83.97 to 87.60) |
+| Gap, points | 12.24 (10.53 to 14.15) |
+
+- All checks passed, and the stop rule did not trigger, so the optional Lakh count (section 7) was not run.
+- Full results, limits and predictions against results: [Phase 2 summary](../phase2_summary.md) and [decision log](../decision_log.md).
+- **Added after this plan was approved:** diagnostic cells 13 to 15 (the 109-song group and the pool-size control), version 2 (below), and cell 23 (the 10 largest version 2 groups).
 
 ## Version 2 (added Dec 26, 2026, after seeing the version 1 scores)
 
@@ -10,7 +22,7 @@ Dec 26, 2026 · Status: approved Dec 26, 2026, with the changes below included. 
 - **Why:** false links between windows that repeat one pitch (0 of 15 sampled links in the 109-song group were the same music).
 - **Consequence:** windows with 1 or 2 different pitches and 8 or more notes still count as eligible, so they stay in the 50% calculation, but they can only match on version B tokens.
 - **Files:** `results/phase2/step0_v2/`, with the same names as version 1 and the clean data in `clean_v2/`. Also `top_group_samples.json`, `composition.csv`, `query_breakdown.json`, `v1_checksums_before.json` and `step0_v2_report.md`.
-- **Code:** `src/dedup.py` (`MIN_STEP_PITCHES`), `src/dedup_v2.py`, notebook cells 16 to 22.
+- **Code:** `src/dedup.py` (`MIN_STEP_PITCHES`), `src/dedup_v2.py`, notebook cells 16 to 23.
 - **Final:** this is the last change to the duplicate rule.
 
 ## Goal
@@ -247,7 +259,7 @@ All in `results/phase2/step0/` on Drive.
 
 ## 10. Decision log entry
 
-To be added to `docs/decision_log.md` after approval and before cell 5 is run. Predictions are filled in first, results afterwards.
+Added to `docs/decision_log.md` before cell 5 was run, with the results filled in afterwards. This is a copy of the filled entry (**version 1** results). Version 2 results are in the Outcome section above.
 
 ```markdown
 ### Phase 2, step 0: duplicate-free dataset (rules and predictions fixed 2026-12-26, before running)
@@ -264,18 +276,18 @@ To be added to `docs/decision_log.md` after approval and before cell 5 is run. P
 
 | Question | My prediction | Result |
 | --- | --- | --- |
-| Clean test songs (from 327) | around 250 | ____ |
-| Clean test windows (from 5,112) | 4500 | ____ |
-| Clean training windows (from 41,132) | 35000 | ____ |
-| Clean validation windows (from 5,204) | 4600 | ____ |
-| Wrong "not a copy" training pairs up to `best.pt`, % | no prediction (first wrote "5-8% up"; withdrawn as unclear) | ____ |
-| Edit distance on clean test, expected top-1 | 5 to 10 points down: about 87 to 92% | ____ |
-| CNN on clean test, expected top-1 | 5 to 8 points up: about 88 to 91% | ____ |
-| Gap, with 95% interval | no prediction | ____ |
+| Clean test songs (from 327) | around 250 | 255 |
+| Clean test windows (from 5,112) | 4500 | 3,800 |
+| Clean training windows (from 41,132) | 35000 | 35,957 |
+| Clean validation windows (from 5,204) | 4600 | 4,027 |
+| Wrong "not a copy" training pairs up to `best.pt`, % | no prediction (first wrote "5-8% up"; withdrawn as unclear) | 0.0011% (19 of 1,686,412; epochs 0 to 40) |
+| Edit distance on clean test, expected top-1 | 5 to 10 points down: about 87 to 92% | 98.16% (95% CI 97.73 to 98.57) |
+| CNN on clean test, expected top-1 | 5 to 8 points up: about 88 to 91% | 86.00% (95% CI 84.06 to 87.69) |
+| Gap, with 95% interval | no prediction | 12.16 points (95% CI 10.42 to 14.20) |
 
-- **Checks:** Phase 1 rule gives 999: ____ | Full test 96.96% / 83.26%: ____ | No matches left: ____ | Copies and rows line up: ____ | Original files unchanged: ____
-- **10 example pairs checked by eye:** ____ same, ____ unsure, ____ different
-- **Conclusion:** ____
+- **Checks:** Phase 1 rule gives 999: PASS | Full test 96.96% / 83.26%: PASS | No matches left: PASS | Copies and rows line up: PASS | Original files unchanged: PASS
+- **10 example pairs checked by eye:** 10 same (6 exact, 2 different octave/key and 2 have small changes(timing/extra note)), 0 unsure, 0 different
+- **Conclusion** (written after version 2): On the duplicate-free test set (version 2, 3,929 windows), edit distance still beats the CNN: 98.12% vs 85.88%, gap 12.24 points (95% CI 10.53 to 14.15). Version 1 is close (gap 12.16). Duplicates do not explain the gap. Random test sets of the same size give a gap of 13.36 (11.94 to 14.61), so the drop from 13.70 is not clearly more than chance. Wrong "not a copy" training pairs were rare in version 2 (7 of 1,686,412). The CNN was not retrained.
 ```
 
 ## 11. Note for step 5
