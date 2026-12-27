@@ -235,3 +235,19 @@ All D1–D19 defaults are encoded in `config.yaml`.
 - **Limits found in version 2 (no rule change):**
   - 10 of the 12 known mislabeled copies are still in the test set (version 1: 6).
   - 14 exact matches remain in windows under 8 notes.
+
+### Phase 2, step 1: the CNN's mistakes (definitions fixed Dec 26, 2026, before running)
+- **Data:** version 2 clean test set and the saved fp32 CNN scores. Edit distance version A. CPU only, no retraining.
+- **Mistake:** a wrong window scores higher than the true original (clear loss) or exactly the same (tie).
+- **Top wrong pick:** the highest-scoring wrong window. Tied picks count in equal parts.
+- **Shares 4 bars:** same song, start bars 4 apart, and the notes in the shared 4 bars match.
+- **Similarity of a pick:** edit distance (version A) between the two originals. "Random" is the average over all wrong windows, compared within same song or different song.
+- **Lookalike rank:** rank of the pick among all wrong windows by that similarity. Tied windows share the middle rank. Top 1% and top 10% mean rank / (windows - 1) at most 0.01 and 0.10.
+- **Rank of the true original:** 1 + the number of windows scoring higher. Ties for first are listed on their own.
+- **Correct song:** any window from the query's song counts, averaged over ties.
+- **Groups:** edit type; notes in the original (1-7, 8-15, 16-30, 31-45, 46+); 1-2 or 3+ different pitches.
+- **Picture overlap:** shared note cells / all note cells in either piano roll, for the copy against the true original and against the CNN's top wrong pick, on wrong and right queries.
+- **Piano rolls:** 10 random CNN clear losses from 10 different songs, seed 42.
+- **Predictions:** not recorded.
+- **Note:** item 3 and the lookalike rank are close to circular for edit distance, whose picks are chosen by the same measure.
+

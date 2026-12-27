@@ -13,6 +13,7 @@ PhD research project. We replicated "Music Plagiarism Detection Based on a Siame
 - Before a new step, give a short plan and wait for an OK.
 - Put reusable code in `src/`. Keep notebook cells short and safe to rerun. Phase 2 uses a new notebook, `phase2.ipynb`.
 - Fix cutoffs and predictions in `docs/decision_log.md` before a run. Do not change them after seeing scores.
+- Do not ask the user for predictions. In the decision log, write "not recorded".
 - Do not start GPU work or training without asking. Save after each condition so a disconnect loses nothing.
 - Explain things in short, plain language.
 - Commit only when the user asks.
@@ -44,6 +45,7 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `src/baselines.py` | Edit distance and 3-gram methods |
 | `src/eval_ranking.py` | Ranking, ties, pool sizes |
 | `src/check_rest_and_duplicates.py` | Rest and duplicate checks from Phase 1 |
+| `src/study_mistakes.py` | Phase 2 step 1: the mistakes of both methods |
 
 **On Google Drive only**
 
@@ -56,11 +58,13 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `results/phase1/e1_fp32_rows.csv` | Row order for that score matrix |
 | `results/phase2/step0_v2/` | Clean data version 2 (main) and its results |
 | `results/phase2/step0/` | Clean data version 1 (sensitivity check) and its results |
+| `results/phase2/step1/` | Phase 2 step 1 outputs (made when the step 1 cells run) |
 
 ## The experiment
 
 - **Window:** 8 bars of melody, moving forward 4 bars at a time, so neighboring windows share 4 bars.
 - **Data:** 51,448 windows from 3,299 Lakh MIDI songs, split by song into train 41,132, validation 5,204 and test 5,112 (327 test songs).
+- **Songs without windows:** the splits hold 3,263 songs, not 3,299. The other 36 had no windows left after segmentation and filtering (Phase 0 stats: `num_songs_with_windows = 3263`). No windows are missing: the three splits add up to all 51,448.
 - **Copies:** one per window, made with one of four edits: `remove`, `reverse`, `switch` or `transfer`. Edit level k is 1 to 4 by default.
 - **Elements:** notes and rests. Rests have pitch -1. On average they are about 42% of a window's elements (`rest_ratio_mean = 0.4195`, Phase 0 full-dataset stats, in `docs/experiment_log_complete.md`).
 - **Task:** given a copy, rank all test originals. Top-1 means the true original comes first.
