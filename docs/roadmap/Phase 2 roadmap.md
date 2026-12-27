@@ -2,7 +2,7 @@
 
 Dec 26, 2026 · @VISHAL BHARTI
 
-**Progress:** steps 0 and 1 are finished. Step 2 is next. Results are in the [Phase 2 summary](../phase2_summary.md).
+**Progress:** steps 0, 1 and 2 are finished. Step 3 is next. Results are in the [Phase 2 summary](../phase2_summary.md).
 
 ## Goal
 

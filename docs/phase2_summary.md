@@ -1,6 +1,6 @@
 # Phase 2 Summary: which methods survive harder edits?
 
-**Status (Dec 26, 2026):** steps 0 and 1 are finished. Steps 2 to 6 have not started.
+**Status (Dec 26, 2026):** steps 0, 1 and 2 are finished. Steps 3 to 6 have not started.
 
 All scores are **expected top-1, averaged over ties**, on light synthetic edits. Two scores are reported: **exact window** (the true original comes first) and **right song** (any window from the correct song counts). Right song was added after seeing step 1 results. Where a table shows one score, it is exact window. Intervals are 95%, from 2,000 bootstrap resamples by song, seed 42. The plan is in [Phase 2 roadmap](<roadmap/Phase 2 roadmap.md>) and every decision is in the [decision log](decision_log.md).
 
@@ -178,11 +178,55 @@ In most CNN mistakes the true original overlaps the copy more than the wrong pic
 - In 10 random CNN mistakes, 8 picks are from the same song and most look almost the same as the true original. Only 1 shares 4 bars.
 - "Shares 4 bars" needs start bars exactly 4 apart, so songs with skipped bars may be undercounted.
 
-## Steps 2 to 6
+## Step 2: the harder copies
+
+16 kinds of copies of 1,000 clean test windows (258 songs). Nothing has been scored by the CNN. The definitions are in the [decision log](decision_log.md). The time shifts were added after step 1 and the moved partial copy while planning step 2, both before any scoring.
+
+- 15,889 copies built, 111 skipped with a reason. 921 queries have all 16.
+- Every copy passes a separate check that it differs from its original only as its label says. Two examples per condition were checked by eye.
+- The rule that every bar fills 4 beats removed 7 test windows and no songs.
+
+### How hard each condition is for edit distance
+
+"Wrong song closer" means some window of another song is closer to the copy than its original is.
+
+| Condition | Built / skipped | Raw notes: median edits to original / closest wrong song | Raw notes: % wrong song closer | Pitch steps: median edits | Pitch steps: % wrong song closer |
+| --- | --- | --- | --- | --- | --- |
+| 1 control | 1000 / 0 | 4 / 39 | 0.2 | 4 / 14 | 4.4 |
+| 2 key 2 semitones | 1000 / 0 | 28 / 39.5 | 14.8 | 0 / 13 | 0.0 |
+| 3 key 5 semitones | 1000 / 0 | 28 / 40 | 18.2 | 0 / 13 | 0.0 |
+| 4 pitch 10% | 1000 / 0 | 3 / 40 | 0.0 | 5 / 15 | 0.0 |
+| 5 pitch 25% | 1000 / 0 | 7 / 40 | 0.0 | 12 / 16 | 4.9 |
+| 6 pitch 50% | 1000 / 0 | 14 / 40 | 0.0 | 19 / 17 | 88.5 |
+| 7 rhythm 10% | 999 / 1 | 6 / 41 | 0.0 | 0 / 13 | 0.0 |
+| 8 rhythm 25% | 997 / 3 | 14 / 41 | 0.0 | 0 / 13 | 0.0 |
+| 9 rhythm 50% | 996 / 4 | 26 / 43 | 0.3 | 0 / 13 | 0.0 |
+| 10 shift 0.5 beat | 1000 / 0 | 2 / 40 | 0.0 | 0 / 13 | 0.2 |
+| 11 shift 2 beats | 1000 / 0 | 5 / 38 | 0.1 | 2 / 13 | 1.4 |
+| 12 partial 2 bars | 998 / 2 | 47 / 42 | 40.1 | 21 / 15 | 94.2 |
+| 13 partial 4 bars | 987 / 13 | 32 / 45 | 4.8 | 15 / 15 | 38.0 |
+| 14 partial 6 bars | 925 / 75 | 16 / 44 | 0.1 | 8 / 15 | 3.5 |
+| 15 combined | 1000 / 0 | 28 / 40 | 17.5 | 12 / 16 | 4.9 |
+| 16 partial 4 bars, moved | 987 / 13 | 36 / 43 | 15.4 | 18 / 15 | 60.0 |
+
+- No condition is impossible: with raw notes, the original is closer than or as close as any wrong song in at least 59.9% of queries everywhere.
+- The two measures fail on different edits. Pitch steps handle key changes, raw notes handle pitch changes.
+- The 2-bar partial copy is the hardest.
+- Moving the same 4 bars raises the raw-note figure from 4.8% to 15.4%, so position alone matters.
+- These figures come close to edit distance's step 3 score. The conditions were not changed after seeing them.
+
+### Limits
+
+- **Rhythm changes mostly shorten notes.** In the examples, most changed notes got shorter, probably because there is rarely room after a note to lengthen it. The split has not been counted yet; count it in step 3. Conditions 7-9 mainly test shorter notes.
+- **Some copies give the CNN the same picture as the original:** 51 control, 23 at rhythm 10% and 2 at rhythm 25%. No other condition has any.
+- Time shifts do not re-split rests and notes at the new bar lines, a best case for edit distance on raw notes.
+- Partial copies in conditions 12-14 keep their position, a best case for the CNN.
+- Control copies are the existing ones, so `remove` copies are shorter than 8 bars.
+
+## Steps 3 to 6
 
 | Step | Question | Status |
 | --- | --- | --- |
-| 2. Build harder copies | Do the edits do what their labels say? | Not started |
 | 3. Score every method | Who survives which edit? | Not started |
 | 4. Vary the pool size | How much does the test change the score? | Not started |
 | 5. Retrain | Duplicates, training pairs or picture? | Not started |
@@ -202,4 +246,6 @@ In most CNN mistakes the true original overlaps the copy more than the wrong pic
 | `results/phase2/step1/` (Drive) | Step 1 results, report and piano rolls |
 | `results/phase2/right_song/` (Drive) | Both scores on the original and clean test sets |
 | `src/study_mistakes.py`, `src/right_song.py` | Step 1, and the two scores |
+| `results/phase2/step2/` (Drive) | The harder copies, their record of changes, and the step 2 report |
+| `src/harder_copies.py` | Step 2 |
 | [Step 0 plan](roadmap/phase2_step0_plan.md) | Rules and definitions |

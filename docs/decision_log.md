@@ -309,3 +309,34 @@ All D1–D19 defaults are encoded in `config.yaml`.
 - **Predictions:** not recorded.
 - **Limits:** in the time shifts, rests and notes are not re-split at the new bar lines, a best case for edit distance on raw notes. Partial copies 12-14 keep their position, a best case for the CNN. Queries with 8-11 notes can never have a 6-bar copy.
 - **Checker fix (Dec 26, 2026):** the first run stopped on 8 moved partial copies. The checker rounded times to 4 decimals before comparing, which can turn a tiny floating-point difference into a mismatch. It now compares within 0.00001 beat. The copies and the definitions did not change.
+
+**Step 2 results (from the notebook output, Dec 26, 2026).** No CNN scoring.
+
+- **Checks:** 3 of 3 PASS. Earlier files unchanged: PASS. 29 tests passed.
+- **Filters:** of 3,929 test windows, 186 have under 8 notes, 7 have a bar that does not fill 4 beats (no songs lost to this rule) and 4 are known mislabeled copies; 3,732 windows from 258 songs remain. Hosts: 4,073 windows from 269 songs.
+- **Queries:** 1,000 from 258 songs. 23 have 1-2 different pitches.
+- **Copies:** 15,889 built, 111 skipped (75 six-bar, 28 two- or four-bar, 8 rhythm). 921 queries have all 16.
+- **Piano rolls:** 2 examples per condition, checked by eye (by me).
+
+| Condition | Built / skipped | Raw notes: median edits to original / closest wrong song | Raw notes: % wrong song closer | Pitch steps: median edits | Pitch steps: % wrong song closer |
+| --- | --- | --- | --- | --- | --- |
+| 1 control | 1000 / 0 | 4 / 39 | 0.2 | 4 / 14 | 4.4 |
+| 2 key 2 semitones | 1000 / 0 | 28 / 39.5 | 14.8 | 0 / 13 | 0.0 |
+| 3 key 5 semitones | 1000 / 0 | 28 / 40 | 18.2 | 0 / 13 | 0.0 |
+| 4 pitch 10% | 1000 / 0 | 3 / 40 | 0.0 | 5 / 15 | 0.0 |
+| 5 pitch 25% | 1000 / 0 | 7 / 40 | 0.0 | 12 / 16 | 4.9 |
+| 6 pitch 50% | 1000 / 0 | 14 / 40 | 0.0 | 19 / 17 | 88.5 |
+| 7 rhythm 10% | 999 / 1 | 6 / 41 | 0.0 | 0 / 13 | 0.0 |
+| 8 rhythm 25% | 997 / 3 | 14 / 41 | 0.0 | 0 / 13 | 0.0 |
+| 9 rhythm 50% | 996 / 4 | 26 / 43 | 0.3 | 0 / 13 | 0.0 |
+| 10 shift 0.5 beat | 1000 / 0 | 2 / 40 | 0.0 | 0 / 13 | 0.2 |
+| 11 shift 2 beats | 1000 / 0 | 5 / 38 | 0.1 | 2 / 13 | 1.4 |
+| 12 partial 2 bars | 998 / 2 | 47 / 42 | 40.1 | 21 / 15 | 94.2 |
+| 13 partial 4 bars | 987 / 13 | 32 / 45 | 4.8 | 15 / 15 | 38.0 |
+| 14 partial 6 bars | 925 / 75 | 16 / 44 | 0.1 | 8 / 15 | 3.5 |
+| 15 combined | 1000 / 0 | 28 / 40 | 17.5 | 12 / 16 | 4.9 |
+| 16 partial 4 bars, moved | 987 / 13 | 36 / 43 | 15.4 | 18 / 15 | 60.0 |
+
+Limits found (no definition changed):
+- **Rhythm changes mostly shorten notes.** In the examples, most changed notes got shorter, probably because there is rarely room after a note to lengthen it. The split has not been counted yet; count it in step 3. Conditions 7-9 mainly test shorter notes.
+- **Some copies give the CNN the same picture as the original:** 51 control, 23 at rhythm 10% and 2 at rhythm 25%. No other condition has any.

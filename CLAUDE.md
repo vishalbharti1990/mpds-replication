@@ -2,7 +2,7 @@
 
 PhD research project. We replicated "Music Plagiarism Detection Based on a Siamese CNN" (MPD-S; Park et al., HCIS 2022), then found that a simple edit distance beats the CNN. The work is now a study of how the test setup changes which method wins. Paper 1 targets ISMIR 2027.
 
-**Status (Dec 26, 2026):** Phases 0 and 1 are finished and frozen. Phase 2 steps 0 (duplicate-free data) and 1 (the CNN's mistakes) are finished; the findings are in `docs/phase2_summary.md`. Step 2 is next. The plan is in `docs/roadmap/Phase 2 roadmap.md`.
+**Status (Dec 26, 2026):** Phases 0 and 1 are finished and frozen. Phase 2 steps 0 (duplicate-free data), 1 (the CNN's mistakes) and 2 (harder copies) are finished; the findings are in `docs/phase2_summary.md`. Step 3 (scoring, needs a GPU) is next. The plan is in `docs/roadmap/Phase 2 roadmap.md`.
 
 **Main dataset from now on:** clean version 2, `results/phase2/step0_v2/clean_v2/`. Version 1, `results/phase2/step0/clean_v1/`, is a sensitivity check. Version 2 adds one rule: pitch-step matches need at least 3 different pitches in both windows. It was added after seeing version 1 scores, because of false links, and is the last change to the duplicate rule.
 
@@ -64,7 +64,7 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `results/phase2/step0/` | Clean data version 1 (sensitivity check) and its results |
 | `results/phase2/step1/` | Phase 2 step 1 outputs |
 | `results/phase2/right_song/` | Both scores on all test sets (cell 29) |
-| `results/phase2/step2/` | The harder copies (made when cells 30-35 run) |
+| `results/phase2/step2/` | The harder copies (cells 30-35) |
 
 ## The experiment
 
