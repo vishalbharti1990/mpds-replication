@@ -447,4 +447,48 @@ Plan: `docs/roadmap/phase2_step5_plan.md`, approved Dec 27, 2026.
 - **Measured speed:** 54 s per epoch for 1b (1a assumed the same), 60 s for model 2, 43 s per save to Drive. Forecast with every model running all 100 epochs: 6.56 hours, including 0.30 already used. Limit 7.5.
 - **Model 1a, fixed before training (cells 57 to 61):** compared with the current CNN on the 300 queries. Right song on control, key_5, partial_4_moved and combined is the main comparison; the other 12 conditions and exact window are secondary. Before scoring, the saved best weights must give the logged validation loss again (within 0.001), and the current CNN must repeat its step 3 scores on 20 control queries (within 0.001). Predictions: not recorded.
 - **Deleting (user's OK):** after 1a is scored on all conditions, its two resume checkpoints and the whole test checkpoint folder `checkpoints/phase2_step5_test/` are deleted. Best weights, logs and scores are kept.
+
+**Model 1a result (Dec 27, 2026, one run, seed 42).** Stopped at epoch 97, best epoch 72, validation loss 0.0083, 1.71 hours of training. Checks: best weights gave the same loss again; the current CNN repeated step 3 (largest difference 0.000014); earlier files unchanged. 300 queries, 95% intervals by song.
+
+| Right song | Model 1a | Current CNN | Gap (1a minus current) |
+| --- | --- | --- | --- |
+| control (main) | 97.00 | 98.00 | -1.00 (-3.00 to +1.00) |
+| key_5 (main) | 5.00 | 4.33 | +0.67 (-2.61 to +3.79) |
+| partial_4_moved (main) | 14.07 | 11.67 | +2.40 (-1.84 to +6.65) |
+| combined (main) | 5.33 | 4.67 | +0.67 (-2.66 to +4.07) |
+| key_2 | 12.33 | 26.67 | -14.33 (-18.87 to -9.59) |
+| pitch_25 | 97.67 | 99.67 | -2.00 (-3.90 to -0.33) |
+| pitch_50 | 81.67 | 90.00 | -8.33 (-13.18 to -3.67) |
+| shift_2 | 79.00 | 86.00 | -7.00 (-12.04 to -1.95) |
+| partial_4 | 46.00 | 57.00 | -11.00 (-16.45 to -5.94) |
+| partial_6 | 87.67 | 92.67 | -5.00 (-8.70 to -1.66) |
+
+- **Main comparisons:** no clear difference on any of the four. Control, exact window: 88.50 against 88.17, gap +0.33 (-2.67 to +3.41).
+- **Secondary:** 1a is clearly lower on the six other rows above. The remaining six conditions show no clear difference. All tables: `results/phase2/step5/1a_seed42/report.md`.
+- **What it does not show:** why. 1a differs from the current CNN in data, early stopping and batches together, and a gap from one run each may be run-to-run variation.
+- Gaps under about 15 points between single training runs won't be treated as real effects. Decided after seeing 1a, before the results of 1b and 2.
+- **Clean-up:** 9 files, 16.3 GB, deleted as approved. 1a's best weights kept.
+- **Hours:** 2.52 used. At most 6.96 in total if 1b and 2 both run 100 epochs. Limit 7.5.
+
+**Model 1b, fixed before training (cells 62 to 66).** The one change from 1a: half of the non-copies are lookalikes, in training and validation. Main comparison: 1b against 1a on the same 300 queries, right song, on control, key_5, partial_4_moved and combined. The other 12 conditions and exact window are secondary. Same stopping rule and checks as 1a. The validation losses of 1a and 1b cannot be compared, because their pairs differ. Predictions: not recorded. After scoring, only 1b's resume checkpoints are deleted (user's OK).
 - **Limits:** picture overlap is close to what the CNN sees, so these are hard for the CNN and do not always sound alike. They depend on notes being at the same time and pitch.
+
+**Model 1b result (Dec 28, 2026, one run, seed 42).** Stopped at epoch 82, best epoch 57, validation loss 0.0145, 2.17 hours of training. Checks: best weights gave the same loss again; the current CNN repeated step 3 (largest difference 0.000014); earlier files unchanged. 300 queries, 95% intervals by song.
+
+| Right song | Model 1b | Model 1a | Gap (1b minus 1a) |
+| --- | --- | --- | --- |
+| control (main) | 97.67 | 97.00 | +0.67 (-1.38 to +2.90) |
+| key_5 (main) | 8.67 | 5.00 | +3.67 (+0.33 to +7.07) |
+| partial_4_moved (main) | 11.67 | 14.07 | -2.40 (-6.65 to +1.66) |
+| combined (main) | 6.00 | 5.33 | +0.67 (-2.68 to +3.99) |
+| key_2 | 38.00 | 12.33 | +25.67 (+19.67 to +31.53) |
+| shift_2 | 86.67 | 79.00 | +7.67 (+2.31 to +12.79) |
+| partial_4 | 38.67 | 46.00 | -7.33 (-13.95 to -0.67) |
+
+- **Main comparisons, by the 15-point rule:** no real effect on any of the four. The key_5 interval leaves out zero, but the gap is only 3.67 points.
+- **Secondary:** key_2 is the only gap from 1a above 15 points (exact window +25.83, 20.03 to 31.54). shift_2 and partial_4 are under 15. The remaining nine conditions show no clear difference.
+- **Caution on key_2:** 1a was 14.33 below the current CNN there, and 1b is 11.33 above it (38.00 against 26.67), under 15. So part of the gap may be 1a's run being low.
+- **Against the current CNN (not the planned comparison, no intervals worked out):** partial_4 is 18.33 lower (38.67 against 57.00), the only right song gap above 15. 1b differs from the current CNN in several ways, so this does not show why.
+- **Edit distance on raw notes** is ahead of 1b on all 16 conditions, right song. All tables: `results/phase2/step5/1b_seed42/report.md`.
+- **Clean-up:** 4 files, 9.8 GB, deleted as approved. 1b's best weights kept.
+- **Hours:** 5.15 used. Epochs 25 to 70 were mostly slow (up to 128 s instead of about 56 s), cause not known; this cost about 0.7 hours. Forecast with model 2 running all 100 epochs: 8.06 hours, above the 7.5 limit, so model 2 waits for the user's decision.

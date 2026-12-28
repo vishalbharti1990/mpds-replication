@@ -157,6 +157,9 @@ def test_gaps_agree_with_a_plain_version(scoring, tmp_path):
     assert row["gap"] == pytest.approx(100 * (mean["1a"] - mean["ed_raw"])) and row["accuracy"] == pytest.approx(100 * mean["ed_raw"])
     text = rs.results_report(table, "1a")
     assert "current CNN" in text and "partial_4_moved" in text.split("secondary")[0]
+    both = rs.load_all(step3, {"1a": tmp_path / "1a", "1b": tmp_path / "1a"}, QUERIES, TEST)
+    text = rs.results_report(rs.compare_with(both, "1b", TEST, 50), "1b", against="1a")
+    assert "| condition | model 1b | model 1a | gap" in text and "| condition | model 1b | current CNN | 1 ED" in text
     sc.cnn_path(tmp_path / "1a", "key_5").unlink()
     with pytest.raises(FileNotFoundError):
         rs.load_all(step3, {"1a": tmp_path / "1a"}, QUERIES, TEST)

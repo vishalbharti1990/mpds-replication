@@ -1,6 +1,6 @@
 # Phase 2 step 5 plan: retrain the CNN
 
-Status: **approved Dec 27, 2026, before any retraining.** The checks and the short test run passed. The cells for model 1a are written (57 to 61); 1b and 2 follow one at a time, each after an OK. Numbers marked *assumed* have not been measured. Predictions: not recorded.
+Status: **approved Dec 27, 2026, before any retraining.** The checks and the short test run passed. Model 1a is trained and scored (cells 57 to 61). Model 1b is trained and scored (cells 62 to 66). Model 2 waits for a decision on the hour limit. Numbers marked *assumed* have not been measured. Predictions: not recorded.
 
 **Changed from the first draft** (12 to 20 hours for stage 1 alone): model 1 (full precision) and stage 2 (more seeds) are dropped, training is bf16 only and stops early, each model has its own validation pairs, and scoring uses 300 queries.
 
