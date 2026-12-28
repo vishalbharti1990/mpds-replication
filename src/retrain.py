@@ -30,7 +30,7 @@ from src.train import capture_rng_states, resolve_num_workers, restore_rng_state
 PATIENCE = 25
 MAX_EPOCHS = 100
 SAVE_EVERY = 5
-LIMIT_HOURS = 7.5
+LIMIT_HOURS = 9.0  # 7.5 until model 1b was done; raised by the user before model 2
 ORDER = ("1a", "1b", "2")
 
 
@@ -206,11 +206,13 @@ def train(
     seed: int = hp.SEED, max_epochs: int = MAX_EPOCHS, patience: int = PATIENCE, save_every: int = SAVE_EVERY,
     stop_after: int | None = None, build: Callable[[dict[str, Any]], nn.Module] = MPDSiameseCNN,
     profile: RuntimeProfile | None = None, device: torch.device | None = None, workers: int | None = None,
-    log: Callable[[str], None] = print,
+    log: Callable[[str], None] = print, watch: Callable[[list[dict[str, Any]], bool], str | None] | None = None,
 ) -> dict[str, Any]:  # fmt: skip
     """Train until the stopping rule. Run it again after a disconnect to continue.
 
-    `stop_after` ends the call after that many epochs in total, like a disconnect would."""
+    `stop_after` ends the call after that many epochs in total, like a disconnect would.
+    `watch` sees every epoch and whether it was just saved. If it returns a reason, training stops at that
+    save and everything is kept. A finished run is never stopped by it."""
     run_dir = Path(run_dir)
     if "e1_seed42" in run_dir.parts or not any(p.startswith("phase2_step5") for p in run_dir.parts):
         raise ValueError(f"Refusing to train into {run_dir}")
@@ -301,6 +303,11 @@ def train(
         log(f"Model {model_name} | epoch {len(history)} | train {train_loss:.4f} | val {val_loss:.4f} | "
             f"best {losses()[best - 1]:.4f} at {best} | {h['seconds']:.0f} s"
             + (f" + {h['save_seconds']:.0f} s saving" if h["save_seconds"] else ""))  # fmt: skip
+        if watch is not None and not should_stop(losses(), patience, max_epochs):
+            saved = saved_epoch == len(history)
+            reason = watch(history, saved)
+            if reason and saved:
+                return {"model": model_name, "finished": False, "history": history, "stopped": reason}
 
     best = best_epoch(losses())
     path, _ = find_slot(run_dir, "best", best, log) or (None, None)

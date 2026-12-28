@@ -1,6 +1,6 @@
 # Phase 2 step 5 plan: retrain the CNN
 
-Status: **approved Dec 27, 2026, before any retraining.** The checks and the short test run passed. Model 1a is trained and scored (cells 57 to 61). Model 1b is trained and scored (cells 62 to 66). Model 2 waits for a decision on the hour limit. Numbers marked *assumed* have not been measured. Predictions: not recorded.
+Status: **approved Dec 27, 2026, before any retraining.** The checks and the short test run passed. Model 1a is trained and scored (cells 57 to 61). Model 1b is trained and scored (cells 62 to 66). The limit is now 9 hours, and the cells for model 2 are written (67 to 71). Numbers marked *assumed* have not been measured. Predictions: not recorded.
 
 **Changed from the first draft** (12 to 20 hours for stage 1 alone): model 1 (full precision) and stage 2 (more seeds) are dropped, training is bf16 only and stops early, each model has its own validation pairs, and scoring uses 300 queries.
 
@@ -36,7 +36,7 @@ One seed each (42), all in bf16. **Order: 1a, then 1b, then 2.** Each model is t
 - **Epoch 46** is an early-stop example only. It was first given as E2's stopping point, which was wrong: that used a notebook copy of the log with epochs 27 to 29 missing.
 - **Model 2** may be slower, because it makes copies during training. If its epochs take 25% longer (*assumed*), add 0.2 to 0.4 hours. In the worst case that is about 7.2 hours.
 
-**Limit: 7.5 hours.** The forecast is the hours used so far, plus the remaining work at the measured speed with every remaining run going to 100 epochs. It is updated after the test run and after each model. If it is above 7.5, the next cell stops and we decide.
+**Limit: 7.5 hours.** The forecast is the hours used so far, plus the remaining work at the measured speed with every remaining run going to 100 epochs. It is updated after the test run and after each model. If it is above 7.5, the next cell stops and we decide. **Raised to 9 hours on Dec 28, 2026,** before model 2. During model 2 the forecast is also checked at every save (see the decision log).
 
 ## 2. Scoring
 

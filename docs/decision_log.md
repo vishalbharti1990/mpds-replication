@@ -492,3 +492,12 @@ Plan: `docs/roadmap/phase2_step5_plan.md`, approved Dec 27, 2026.
 - **Edit distance on raw notes** is ahead of 1b on all 16 conditions, right song. All tables: `results/phase2/step5/1b_seed42/report.md`.
 - **Clean-up:** 4 files, 9.8 GB, deleted as approved. 1b's best weights kept.
 - **Hours:** 5.15 used. Epochs 25 to 70 were mostly slow (up to 128 s instead of about 56 s), cause not known; this cost about 0.7 hours. Forecast with model 2 running all 100 epochs: 8.06 hours, above the 7.5 limit, so model 2 waits for the user's decision.
+- **Exact window on the light edits (control), 1b beside 1a, from the saved results:** 89.83 (86.39 to 92.90) against 88.50 (84.87 to 91.64), gap +1.33 (-1.61 to +4.32). Not a real effect by the 15-point rule. The current CNN has 88.17.
+
+**Limit raised to 9 hours, and model 2 fixed before training (Dec 28, 2026, cells 67 to 71).**
+- **New limit: 9 A100 hours in total** (was 7.5), the user's decision. Reason: 5.15 hours are used, partly because of slow epochs in 1b. With model 2 the forecast is 8.06 at most, and model 2 is the only model trained on the harder copies. Known when deciding: the results of 1a and 1b, none of model 2's.
+- **Stop at a save point:** at every save (5 epochs) the forecast is worked out again: hours used, the remaining epochs up to 100 at the average time of the last 5, the remaining saves, scoring, and 0.15 hours for checks. Above 9, training stops there and keeps everything, so it can continue later. A half-trained model is never scored.
+- **Slow epochs:** normal is 60 s per epoch for model 2 (test run). Three in a row above 90 s give a warning, not a stop.
+- **Before training:** the GPU's memory and use are printed, with a warning if something else seems to be running on it.
+- **Model 2:** the one change from 1b is the copies: 25% light and 75% harder, in training and validation. Main comparison: 2 against 1b on the same 300 queries, right song, on control, key_5, partial_4_moved and combined. The other 12 conditions and exact window are secondary. Same early stopping, checks and 15-point rule. Its validation loss cannot be compared with that of 1a or 1b, because the pairs differ. Predictions: not recorded.
+- **Deleting (user's OK):** only model 2's resume checkpoints, after it is scored on all conditions and its best weights are checked.

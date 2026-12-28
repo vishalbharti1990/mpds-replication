@@ -357,7 +357,7 @@ def test_forecast_uses_the_limit():
     hand = 0.5 + sum((60 + 100 * s + 20 * 30) / 3600 + 17 / 60 for s in (60, 60, 72))
     assert f["total_hours"] == pytest.approx(hand) and f["ok"]
     assert not rt.forecast(0.5, {"1a": 90, "1b": 90, "2": 90}, 20, 10, 60, 17)["ok"]
-    assert "STOP" in s5.forecast_report(rt.forecast(9, {}, 0, 0, 0, 0))
+    assert "STOP" in s5.forecast_report(rt.forecast(rt.LIMIT_HOURS + 0.1, {}, 0, 0, 0, 0))
 
 
 def test_queries_have_all_copies_and_are_spread_over_songs():

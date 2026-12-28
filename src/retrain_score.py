@@ -7,6 +7,8 @@ and its saved best weights give the logged validation loss again.
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -27,6 +29,8 @@ from src.train import resolve_num_workers
 LOSS_TOLERANCE = 0.001
 MAIN = ("control", "key_5", "partial_4_moved", "combined")
 N_CHECK = 20  # queries of the current CNN scored again, against step 3
+SLOW_TIMES, SLOW_ROW = 1.5, 3  # warn after 3 epochs in a row above 1.5 times the normal time
+OTHER_HOURS = 0.15  # checks and tables after training, about what 1a and 1b needed
 RUNS, TEST_RUNS = "phase2_step5", "phase2_step5_test"
 
 
@@ -71,7 +75,7 @@ def time_left(
     base = {"1a": speed["1b"]["epoch_seconds"], "1b": speed["1b"]["epoch_seconds"], "2": speed["2"]["epoch_seconds"]}
     save = speed["1b"]["save_seconds"]
     startup = max(s["startup_seconds"] for s in speed.values()) + 180  # 3 minutes to set up a session
-    scoring = 300 * 16 * 3929 * test_run["scoring"]["seconds_per_pair"] / 3600
+    scoring = scoring_hours(test_run)
     done = {m: read(p) for m in rt.ORDER if (p := Path(checkpoints) / f"{m}_seed42" / "done.json").exists()}
     slower = max([1.0] + [float(np.median([h["seconds"] for h in d["history"]])) / base[m] for m, d in done.items()])
     left = {}
@@ -92,6 +96,83 @@ def time_report(t: dict[str, Any]) -> str:
     lines += [f"  model {m}: at most {h:.2f} hours left" for m, h in t["hours_left"].items() if h > 0.001]
     lines.append(f"{'PASS' if t['ok'] else 'STOP'}  at most {t['total_hours']:.2f} hours in total, limit {t['limit_hours']}")
     return "\n".join(lines)
+
+
+def scoring_hours(test_run: dict[str, Any]) -> float:
+    return 300 * 16 * 3929 * test_run["scoring"]["seconds_per_pair"] / 3600
+
+
+class Watch:
+    """Follows a training run: warns about slow epochs, and stops it at a save if the hours would not be enough."""
+
+    def __init__(self, clock: Clock, test_run: dict[str, Any], model: str, status: Callable[[], str] | None = None) -> None:
+        self.clock, self.test_run = clock, test_run
+        self.normal = test_run["speed"]["2" if model == "2" else "1b"]["epoch_seconds"]
+        self.status = status or (lambda: gpu_report(False))
+        self.slow = 0
+
+    def __call__(self, history: list[dict[str, Any]], saved: bool) -> str | None:
+        self.slow = self.slow + 1 if history[-1]["seconds"] > SLOW_TIMES * self.normal else 0
+        if self.slow and self.slow % SLOW_ROW == 0:
+            self.clock.log(f"WARNING: {self.slow} epochs in a row took more than {SLOW_TIMES * self.normal:.0f} s "
+                           f"(normal: {self.normal:.0f} s)\n{self.status()}")  # fmt: skip
+        if not saved:
+            return None
+        self.clock.tick()
+        used = used_hours(self.clock.path.parent, self.test_run)
+        epochs = rt.MAX_EPOCHS - len(history)
+        per_epoch = float(np.mean([h["seconds"] for h in history[-rt.SAVE_EVERY :]]))
+        save = float(np.mean([h["save_seconds"] for h in history if h["save_seconds"]] or [0.0]))
+        left = (epochs * per_epoch + np.ceil(epochs / rt.SAVE_EVERY) * save) / 3600 + scoring_hours(self.test_run) + OTHER_HOURS
+        text = f"at most {used + left:.2f} hours in total, limit {rt.LIMIT_HOURS:g} ({used:.2f} used, {per_epoch:.0f} s per epoch lately)"
+        self.clock.log(f"   {text}")
+        return text if used + left > rt.LIMIT_HOURS else None
+
+
+def _smi(kind: str, fields: str) -> list[list[str]]:
+    r = subprocess.run(["nvidia-smi", f"--query-{kind}={fields}", "--format=csv,noheader,nounits"],
+                       capture_output=True, text=True, timeout=30)  # fmt: skip
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip() or r.stdout.strip())
+    return [[x.strip() for x in line.split(",")] for line in r.stdout.splitlines() if line.strip()]
+
+
+def _own_gb() -> float:
+    """What this notebook holds on the GPU, with about 0.6 GB for the driver's own part."""
+    if not (torch.cuda.is_available() and torch.cuda.is_initialized()):
+        return 0.0
+    return torch.cuda.memory_reserved() / 1024**3 + 0.6
+
+
+def gpu_report(idle: bool = True, samples: int = 5, wait: float = 1.0) -> str:
+    """Memory and use of the GPU. With `idle` (nothing of ours is running), also look for other work on it."""
+    try:
+        rows = []
+        for i in range(samples if idle else 1):
+            if i:
+                time.sleep(wait)
+            rows.append(_smi("gpu", "memory.used,memory.total,utilization.gpu,temperature.gpu,clocks.sm")[0])
+        used, total = (float(x) / 1024 for x in rows[-1][:2])
+        use = [float(r[2]) for r in rows if r[2].replace(".", "").isdigit()]
+        load = f", processor load {os.getloadavg()[0]:.1f} on {os.cpu_count()} cores"
+        text = (f"GPU memory {used:.1f} of {total:.1f} GB, use {f'{np.median(use):.0f}%' if use else 'unknown'}, "
+                f"{rows[-1][3]} C, clock {rows[-1][4]} MHz{load}")  # fmt: skip
+        if not idle:
+            return text
+        listed = _smi("compute-apps", "pid,used_memory")
+    except (OSError, RuntimeError, ValueError, IndexError, subprocess.SubprocessError) as e:
+        return f"WARNING: the GPU's state could not be read ({e})"
+    signs = []
+    own = _own_gb()
+    if used - own > 1:
+        signs.append(f"{used - own:.1f} GB is in use that this notebook does not hold")
+    if use and np.median(use) > 10:
+        signs.append(f"it is {np.median(use):.0f}% busy while this notebook does nothing")
+    if len(listed) > (own > 0):
+        signs.append(f"{len(listed)} programs are listed on it, {int(own > 0)} expected")
+    if signs:
+        return f"{text}\nWARNING: something else seems to be running on the GPU: " + "; ".join(signs)
+    return f"{text}\nPASS  no sign of anything else on the GPU (Colab may hide other programs, so this uses memory and use too)"
 
 
 def saved_epochs(run_dir: Path) -> int:

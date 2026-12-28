@@ -176,11 +176,76 @@ def test_time_left_counts_sessions_and_finished_models(tmp_path):
     clock.log("hello")
     root = tmp_path / "phase2_step5"
     first = rs.time_left(tmp_path / "hours", test_run, root, lambda m: 0, {})
-    assert first["used_hours"] == pytest.approx(1.3, abs=0.01) and first["ok"] == (first["total_hours"] <= 7.5)
+    assert first["used_hours"] == pytest.approx(1.3, abs=0.01) and first["ok"] == (first["total_hours"] <= rt.LIMIT_HOURS)
     half = rs.time_left(tmp_path / "hours", test_run, root, lambda m: 0, {"1a": 50})
     assert first["total_hours"] - half["total_hours"] == pytest.approx((50 * 54 + 10 * 43) / 3600, abs=0.01)
     (root / "1a_seed42").mkdir(parents=True)
     (root / "1a_seed42" / "done.json").write_text(json.dumps({"history": [{"seconds": 108}]}))
     after = rs.time_left(tmp_path / "hours", test_run, root, lambda m: 16 if m == "1a" else 0, {})
     assert after["hours_left"]["1a"] == 0 and after["hours_left"]["1b"] > 1.45 * first["hours_left"]["1b"]
-    assert not after["ok"] or after["total_hours"] <= 7.5
+    assert not after["ok"] or after["total_hours"] <= rt.LIMIT_HOURS
+
+
+def watch_for(folder, hours_used, said):
+    test_run = {"forecast": {"used_hours": hours_used}, "scoring": {"seconds_per_pair": 5.4e-5},
+                "speed": {"1b": {"epoch_seconds": 54}, "2": {"epoch_seconds": 60}}}  # fmt: skip
+    clock = rs.Clock(folder, rs.time.time())
+    clock.log = said.append
+    return rs.Watch(clock, test_run, "2", status=lambda: "gpu state")
+
+
+def test_watch_warns_after_three_slow_epochs_in_a_row(tmp_path):
+    said = []
+    watch, history = watch_for(tmp_path, 0, said), []
+    for i, s in enumerate([91, 95, 60, 91, 91, 90, 91, 92, 93, 120, 120, 120], 1):
+        history.append({"seconds": s, "save_seconds": 0})
+        assert watch(history, False) is None
+        assert len(said) == (0 if i < 9 else 1 if i < 12 else 2)
+    assert "WARNING: 3 epochs in a row took more than 90 s" in said[0] and "gpu state" in said[0] and "6 epochs" in said[1]
+
+
+def test_watch_stops_only_above_the_limit(tmp_path):
+    history = [{"seconds": 60, "save_seconds": 0}] * 4 + [{"seconds": 60, "save_seconds": 40}]
+    left = (95 * 60 + 19 * 40) / 3600 + 300 * 16 * 3929 * 5.4e-5 / 3600 + rs.OTHER_HOURS
+    for name, spare, stops in (("a", 0.01, False), ("b", -0.01, True)):
+        watch = watch_for(tmp_path / name, rt.LIMIT_HOURS - left - spare, [])
+        assert watch(history, False) is None and bool(watch(history, True)) == stops
+
+
+def test_a_stop_at_the_limit_keeps_everything_and_continues_exactly(tmp_path, data):
+    kw = QUICK | {"max_epochs": 6, "patience": 6, "save_every": 2}
+    sets = lambda: (pairs(data, "1a"), pairs(data, "1a", hp.VAL_SEED, "val"))  # noqa: E731
+    whole = rt.train("1a", *sets(), CONFIG, tmp_path / "a" / "phase2_step5" / "1a", tmp_path / "a.csv", **kw)
+    run_dir, seen = tmp_path / "b" / "phase2_step5" / "1a", []
+
+    def watch(history, saved):
+        seen.append((len(history), saved))
+        return "too long" if len(history) >= 3 else None
+
+    part = rt.train("1a", *sets(), CONFIG, run_dir, tmp_path / "b.csv", watch=watch, **kw)
+    assert seen == [(1, False), (2, True), (3, False), (4, True)]  # not in the middle, only at a save
+    assert not part["finished"] and part["stopped"] == "too long" and rs.saved_epochs(run_dir) == 4
+    with pytest.raises(RuntimeError, match="training has not finished"):
+        rs.check_weights(run_dir, sets()[1], CONFIG, CPU, torch.device("cpu"), build=Tiny, workers=0)
+    done = rt.train("1a", *sets(), CONFIG, run_dir, tmp_path / "b.csv", watch=lambda h, s: "too long", **kw)
+    assert done["finished"] and [h["val_loss"] for h in done["history"]] == [h["val_loss"] for h in whole["history"]]
+
+
+@pytest.mark.parametrize("used, busy, apps, own, expect", [
+    (5, 0, [], 0, "PASS"), (9000, 0, [], 0, "8.8 GB"), (500, 60, [], 0, "60% busy"), (500, 0, [["1", "400"]], 0, "1 programs"),
+    (9000, 0, [["1", "8000"]], 8.8, "PASS"), (9000, 0, [["1", "1"], ["2", "1"]], 8.8, "2 programs"), (5, None, [], 0, "use unknown"),
+])  # fmt: skip
+def test_gpu_report_notices_other_work(monkeypatch, used, busy, apps, own, expect):
+    gpu = [str(used), "40960", "[N/A]" if busy is None else str(busy), "35", "1410"]
+    monkeypatch.setattr(rs, "_smi", lambda kind, fields: apps if kind == "compute-apps" else [gpu])
+    monkeypatch.setattr(rs, "_own_gb", lambda: own)
+    text = rs.gpu_report(wait=0)
+    assert expect in text and ("WARNING" in text) == (expect not in ("PASS", "use unknown"))
+
+
+def test_gpu_report_survives_a_missing_tool(monkeypatch):
+    def missing(*a):
+        raise FileNotFoundError("nvidia-smi")
+
+    monkeypatch.setattr(rs, "_smi", missing)
+    assert "could not be read" in rs.gpu_report()
