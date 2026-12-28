@@ -501,3 +501,26 @@ Plan: `docs/roadmap/phase2_step5_plan.md`, approved Dec 27, 2026.
 - **Before training:** the GPU's memory and use are printed, with a warning if something else seems to be running on it.
 - **Model 2:** the one change from 1b is the copies: 25% light and 75% harder, in training and validation. Main comparison: 2 against 1b on the same 300 queries, right song, on control, key_5, partial_4_moved and combined. The other 12 conditions and exact window are secondary. Same early stopping, checks and 15-point rule. Its validation loss cannot be compared with that of 1a or 1b, because the pairs differ. Predictions: not recorded.
 - **Deleting (user's OK):** only model 2's resume checkpoints, after it is scored on all conditions and its best weights are checked.
+
+**Model 2 result (Dec 28, 2026, one run, seed 42).** Stopped at epoch 89, best epoch 64, validation loss 0.1084, 1.71 hours of training. Checks: best weights gave the same loss again; the current CNN repeated step 3 (largest difference 0.000014); earlier files unchanged. 300 queries, 95% intervals by song.
+
+| Right song | Model 2 | Model 1b | Gap (2 minus 1b) | Edit distance, raw notes |
+| --- | --- | --- | --- | --- |
+| control (main) | 97.00 | 97.67 | -0.67 (-2.91 to +1.33) | 100.00 |
+| key_5 (main) | 99.67 | 8.67 | +91.00 (+87.75 to +94.12) | 82.72 |
+| partial_4_moved (main) | 72.67 | 11.67 | +61.00 (+55.08 to +66.77) | 94.00 |
+| combined (main) | 98.00 | 6.00 | +92.00 (+88.78 to +95.07) | 83.06 |
+| key_2 | 100.00 | 38.00 | +62.00 (+56.58 to +67.75) | 86.72 |
+| pitch_50 | 98.67 | 81.00 | +17.67 (+12.87 to +22.76) | 100.00 |
+| partial_2 | 81.00 | 6.00 | +75.00 (+69.93 to +79.67) | 61.83 |
+| partial_4 | 91.00 | 38.67 | +52.33 (+45.95 to +58.33) | 95.94 |
+| partial_6 | 96.00 | 86.00 | +10.00 (+5.63 to +14.43) | 99.72 |
+
+- **Main comparisons, by the 15-point rule:** large gains on key_5, partial_4_moved and combined. No real change on control.
+- **Secondary:** also above 15 points on key_2, pitch_50, partial_2 and partial_4. No gap on the other conditions reaches 15.
+- **Exact window:** control 89.83 for both. key_5 96.88 and combined 93.88, but partial_4_moved only 23.17 (1b: 2.00). partial_6 is 8.17 lower than 1b, under 15. All tables: `results/phase2/step5/2_seed42/report.md`.
+- **Against edit distance on raw notes (not the planned comparison, no intervals worked out):** model 2 is higher on key_2, key_5, combined and partial_2, equal at 100 on four conditions (pitch_10, pitch_25, rhythm_10, rhythm_25), and lower on eight, most of all partial_4_moved (-21.33) and shift_2 (-13.34).
+- **What it does not show:** that the CNN copes with kinds of edits it has not seen. Model 2 trained on the same kinds as in the test; for `combined`, only the combination was new. Synthetic copies and one run only.
+- **Editor disconnect:** the editor lost its connection during training, but the run went on. Cells 67 and 68 were started again in a second kernel while it was still running. Cell 68 warned about other work on the GPU and was interrupted before its first epoch; the first run finished by itself. Scoring was done in the second kernel.
+- **Clean-up:** 4 files, 9.8 GB, deleted as approved. Model 2's best weights kept.
+- **Hours:** 8.15 counted, limit 9. The time when both kernels were open may be counted twice.
