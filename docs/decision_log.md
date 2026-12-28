@@ -524,3 +524,35 @@ Plan: `docs/roadmap/phase2_step5_plan.md`, approved Dec 27, 2026.
 - **Editor disconnect:** the editor lost its connection during training, but the run went on. Cells 67 and 68 were started again in a second kernel while it was still running. Cell 68 warned about other work on the GPU and was interrupted before its first epoch; the first run finished by itself. Scoring was done in the second kernel.
 - **Clean-up:** 4 files, 9.8 GB, deleted as approved. Model 2's best weights kept.
 - **Hours:** 8.15 counted, limit 9. The time when both kernels were open may be counted twice.
+
+### Phase 2, step 5b: edits model 2 never trained on (fixed Dec 28, 2026, before building or scoring)
+Plan: `docs/roadmap/phase2_step5b_plan.md`. No new training.
+- **Question:** does training on harder copies also help with kinds of edits that were not in training?
+- **Queries and search:** the 300 queries of step 5, against all 3,929 clean test originals. Seed 42.
+- **Conditions:**
+  - `tempo_fast`: all times divided by 1.25. The melody ends after 25.6 beats and the rest is empty.
+  - `tempo_slow`: all times multiplied by 1.25, cut at 8 bars.
+  - `added_10`, `added_25`: that share of extra notes (rounded, at least 1). A random note of at least 0.2 beats is cut in half and a new note, 1 to 4 semitones away, fills the second half. Every original note keeps its start. The 10% are among the 25%.
+  - `octave_25`: the notes changed in `pitch_25`, each moved 12 semitones up or down at random.
+  - `partial_4_key_5`, **seen in training:** the bars, host and position of `partial_4`, with only the copied bars moved by the 5 semitones of `key_5`. It is reported apart. In step 3 no simple method did well on both key changes and partial copies; the two together were not scored.
+- **Impossible edits** are skipped with the reason, never replaced. That query is then left out for every method in that condition. More than 30 of 300 skipped in a condition: stop and ask.
+- **Never in training, from the code:** no edit changes the tempo of a whole melody or adds notes inside it. Partial copies do have another song's notes around the copied bars. Pitch changes stop at 6 semitones and key changes at 7, so octave jumps are not an edit; the light `switch` edit can still swap two notes an octave apart.
+- **Check on the real training copies, before building:** all light copies, and every copy model 2 saw in 5 of its epochs (1, 16, 31, 46, 61). A whole-melody tempo change or added notes: stop. Octave jumps from `switch` are expected (user's decision) and do not stop anything; the share of copies with one and the average share of notes affected are reported.
+- **Methods:** model 2, model 1b, the current CNN and the 8 simple methods of step 3, unchanged. CNN scoring in fp32 with TF32 off, after 20 saved control scores per CNN repeat within 0.001.
+- **Report:** right song (main) and exact window, 95% intervals by song, for every method, and model 2's gap to every other method.
+- **Main comparison:** model 2 against 1b, right song, on the five unseen conditions.
+- **Reading the gain:** at least 15 points above 1b with an interval that leaves out zero: the training carries over to that edit. 1b above 85: no room to show a gain. Anything else: no clear gain. Model 2 at least 15 points below 1b is flagged, whatever the interval.
+- **Reading model 2's own right-song score** (added by the user): 85 or more, handles it; 50 to 85, partly; below 50, fails.
+- **Against the simple methods:** the same 15-point line, because model 2 is one training run.
+- **A100:** about half an hour, approved. 8.15 hours are counted so far, limit 9.
+- **Known before this was fixed:** all results of steps 0 to 5. None of the six new conditions had been built or scored.
+- **Predictions:** not recorded.
+
+**Added to step 5b: all light-edit queries (fixed Dec 28, 2026, before any step 5b cell was run).**
+- **What:** model 2 and 1b on all 3,929 light-edit queries of the version 2 clean test set, against all 3,929 originals. Right song and exact window, overall and by edit type (`remove`, `reverse`, `switch`, `transfer`), 95% intervals by song.
+- **Next to:** the current CNN (saved Phase 1 scores) and edit distance (version A, computed again). Both must give the version 2 baseline again: 85.88 and 98.12 exact window, 96.69 and 99.58 right song.
+- **Check:** the new scores must repeat the 300 control queries saved in step 5 within 0.001.
+- **Reading:** the 15-point rule applies here too. Smaller gaps are shown with intervals but not treated as real effects of training.
+- **A100 forecast:** about 9.1 hours in total: 8.15 counted, 0.32 for the six conditions, 0.47 for the light edits, about 0.2 for setup and checks. **The limit for step 5b is now 9.5 hours** (user's decision); above that, stop and ask. The forecast is printed in cell 72, before the A100 is needed.
+- **Known before this was fixed:** the 300-query control results of step 5 (right song 97.00 for model 2, 97.67 for 1b) and the baselines above. Predictions: not recorded.
+- **Cells:** 78 scores the light edits. The results are now cells 79 (new conditions) and 80 (light edits).

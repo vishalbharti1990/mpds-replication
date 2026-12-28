@@ -303,12 +303,15 @@ def load_all(step3: Path, scores: dict[str, Path], queries: list[int], test: pd.
     return results
 
 
-def compare_with(results: pd.DataFrame, model: str, test: pd.DataFrame, n_resamples: int = sc.N_RESAMPLES) -> pd.DataFrame:
+def compare_with(
+    results: pd.DataFrame, model: str, test: pd.DataFrame, n_resamples: int = sc.N_RESAMPLES,
+    conditions: tuple[str, ...] = hc.CONDITIONS, main: tuple[str, ...] = MAIN,
+) -> pd.DataFrame:  # fmt: skip
     """Accuracy of every method, and the gap `model` minus that method, on the same resampled songs."""
     songs_of = dict(zip(test["window_id"].astype(int), test["song_id"].astype(str)))
     rows = []
     for score in sc.SCORES:
-        for condition in hc.CONDITIONS:
+        for condition in conditions:
             wide = results[results["condition"] == condition].pivot(index="window_id", columns="method", values=score)
             values = wide.to_numpy(dtype=np.float64)
             boot = sc.song_bootstrap(values, [songs_of[int(w)] for w in wide.index], n_resamples)
@@ -317,7 +320,7 @@ def compare_with(results: pd.DataFrame, model: str, test: pd.DataFrame, n_resamp
                 low, high = np.percentile(boot[:, i], [2.5, 97.5])
                 gap_low, gap_high = np.percentile(boot[:, k] - boot[:, i], [2.5, 97.5])
                 rows.append({
-                    "score": score, "condition": condition, "main": condition in MAIN, "method": method, "queries": len(wide),
+                    "score": score, "condition": condition, "main": condition in main, "method": method, "queries": len(wide),
                     "accuracy": 100 * values[:, i].mean(), "low": 100 * low, "high": 100 * high,
                     "gap": 100 * (values[:, k].mean() - values[:, i].mean()), "gap_low": 100 * gap_low, "gap_high": 100 * gap_high,
                 })  # fmt: skip
