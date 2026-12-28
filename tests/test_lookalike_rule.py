@@ -156,3 +156,18 @@ def test_final_lookalikes_agree_with_a_plain_version(data):
     assert hp.check_epoch(pairs)["problems"] == {}
     broken = table.assign(other_id=table["window_id"])
     assert lr.final_problems(notes, broken, 0.65)
+
+
+def test_the_coloured_notes_are_the_ones_the_measure_lines_up(data, tmp_path):
+    def tune(pitches, length=1.0):
+        return [{"onset": i * length, "duration": length, "pitch": p} for i, p in enumerate(pitches)]
+
+    a, moved = tune([60, 62, -1, 64, 65]), tune([65, 67, -1, 69, 70], 2.0)
+    assert lr.shared_notes(a, moved, "steps") == {"a": [0, 1, 3, 4], "b": [0, 1, 3, 4], "longest": 4, "rests": 0, "pitches": 4}
+    assert lr.shared_notes(a, tune([60, 62, 64, 71]), "pitch")["b"] == [0, 1, 2]
+    assert lr.shared_notes(a, tune([60, 62, -1, 71, 72]), "raw") == {"a": [0, 1], "b": [0, 1], "longest": 2, "rests": 1, "pitches": 2}
+    notes, _, songs, linked = data
+    ex = lr.choose_examples(notes, notes, songs, linked, ((0.2, 0.4),))
+    captions = lr.plot_explained(notes.windows, notes.windows, ex, tmp_path / "x.png")
+    assert len(captions) == len(ex) and (tmp_path / "x.png").exists()
+    assert lr.note_name(60) == "C4"

@@ -219,6 +219,88 @@ def plot_examples(a: hp.Windows, b: hp.Windows, examples: pd.DataFrame, path: Pa
     hp._plot_pairs(pairs, path)
 
 
+MEANING = {
+    "raw": "same notes with the same lengths, in the same order",
+    "pitch": "same notes in the same order, lengths ignored",
+    "steps": "same moves up and down, in any key, lengths ignored",
+}
+
+
+def shared_notes(a: list[dict[str, Any]], b: list[dict[str, Any]], measure: str) -> dict[str, Any]:
+    """Which notes the measure lines up. `a` and `b` are positions in the windows' lists."""
+    ta, tb = sc.tokens([a], measure)[0], sc.tokens([b], measure)[0]
+    ids: dict[Any, int] = {}
+    sa, sb = Notes._strings([ta, tb], ids)
+    index = [[i for i, e in enumerate(w) if measure == "raw" or e["pitch"] >= 0] for w in (a, b)]
+    extra = 1 if measure == "steps" else 0  # a step joins two notes
+    if len(index[0]) != len(ta) + extra or len(index[1]) != len(tb) + extra:
+        raise ValueError("The notes and the compared values do not line up")
+    found: tuple[set[int], set[int]] = (set(), set())
+    longest = rests = 0
+    for block in Levenshtein.opcodes(sa, sb):
+        if block.tag != "equal":
+            continue
+        for side, (w, start, end) in enumerate(((a, block.src_start, block.src_end), (b, block.dest_start, block.dest_end))):
+            notes = [i for i in index[side][start : end + extra] if w[i]["pitch"] >= 0]
+            found[side].update(notes)
+            if side == 0 and measure == "raw":
+                rests += end - start - len(notes)
+            longest = max(longest, len(notes))
+    return {"a": sorted(found[0]), "b": sorted(found[1]), "longest": longest, "rests": rests,
+            "pitches": len({a[i]["pitch"] for i in found[0]})}  # fmt: skip
+
+
+def note_name(pitch: float) -> str:
+    return "C C# D D# E F F# G G# A A# B".split()[int(pitch) % 12] + str(int(pitch) // 12 - 1)
+
+
+def describe_pair(r: Any, a: list[dict[str, Any]], b: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
+    """A caption in plain words, and the notes to colour."""
+    s = shared_notes(a, b, r.highest_on)
+    counts = [sum(e["pitch"] >= 0 for e in w) for w in (a, b)]
+    text = (f"{r.label}: {100 * getattr(r, r.highest_on):.0f}% alike on {NAMES[r.highest_on]} ({MEANING[r.highest_on]})\n"
+            f"Orange: {len(s['a'])} of {counts[0]} notes on the left, {len(s['b'])} of {counts[1]} on the right. "
+            f"Longest matching run: {s['longest']} notes. Different pitches in orange, left: {s['pitches']}")  # fmt: skip
+    if s["rests"]:
+        text += f". Matching silences: {s['rests']}"
+    return text, s
+
+
+def plot_explained(a: hp.Windows, b: hp.Windows, examples: pd.DataFrame, path: Path) -> list[str]:
+    """One pair per row, side by side, with the notes that the measure lines up in orange."""
+    import matplotlib.pyplot as plt
+
+    fig = plt.figure(figsize=(14, 3.3 * len(examples)), layout="constrained")
+    rows = np.atleast_1d(fig.subfigures(len(examples), 1))
+    captions = []
+    for sub, r in zip(rows, examples.itertuples(index=False)):
+        windows = a.originals[a.row_of[r.window_a]], b.originals[b.row_of[r.window_b]]
+        text, shared = describe_pair(r, *windows)
+        captions.append(text)
+        sub.suptitle(text, fontsize=10, x=0.01, ha="left")
+        ranges = [[e["pitch"] for e in w if e["pitch"] >= 0] for w in windows]
+        span = max(12, *(max(p) - min(p) + 2 for p in ranges))  # the same height on both sides
+        for ax, w, side, p, number in zip(sub.subplots(1, 2), windows, "ab", ranges, (r.window_a, r.window_b)):
+            for i, e in enumerate(w):
+                if e["pitch"] >= 0:
+                    ax.barh(e["pitch"], e["duration"], left=e["onset"], height=0.8, edgecolor="white", linewidth=0.5,
+                            color="#d95f02" if i in shared[side] else "#8a8a8a")  # fmt: skip
+            middle = (max(p) + min(p)) / 2
+            ax.set_ylim(middle - span / 2, middle + span / 2)
+            ticks = [x for x in range(128) if abs(x - middle) <= span / 2 and x % 12 in (0, 4, 7)]
+            ax.set_yticks(ticks, [note_name(x) for x in ticks], fontsize=8)
+            ax.set_xlim(0, 32)
+            ax.set_xticks([4 * x + 2 for x in range(8)], [str(x + 1) for x in range(8)], fontsize=8)
+            ax.tick_params(length=0)
+            for x in range(4, 32, 4):
+                ax.axvline(x, color="#dddddd", linewidth=0.7, zorder=0)
+            ax.set_xlabel("bar", fontsize=8)
+            ax.set_title(f"{'Left' if side == 'a' else 'Right'}: window {number}", fontsize=9, loc="left")
+    _write_new(Path(path), lambda f: fig.savefig(f, dpi=90, format="png"))
+    plt.close(fig)
+    return captions
+
+
 # ----------------------------------------------------------------------
 # 4 and 5. Counts
 # ----------------------------------------------------------------------

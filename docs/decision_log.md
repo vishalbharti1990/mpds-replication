@@ -440,4 +440,6 @@ Plan: `docs/roadmap/phase2_step5_plan.md`, approved Dec 27, 2026.
 - **Limit:** with 5 examples per level, some same tunes below 65% may remain.
 - **Cell 51c, taken for copies by the current CNN (1,000 pairs each):** picture overlap 7.3% (5.78 to 8.94), pitches only 6.2% (4.76 to 7.72), raw notes 2.3% (1.41 to 3.26), random windows 0.0%.
 - **Way of finding lookalikes: picture overlap,** by the rule above. It is not clearly ahead of pitches only: gap 1.1 points (-0.99 to 3.15). Both are ahead of raw notes.
+- **Final lookalikes (cell 51d):** 35,228 of 37,687 training windows have 20; 46.9% of non-copies are lookalikes. No clear same tune in the 20 examples (Claude's check; the user judged the one doubtful pair, 11083 and 24438, different). The closest pairs mostly share a long held note.
+- **How far the marks can be trusted:** the pictures of a pair were stacked, and the user had read them as side by side. A5 and B1 were marked after the layout was explained for them. The other example pairs rest mainly on Claude's check, which found no clear same tune at 65% and below.
 - **Limits:** picture overlap is close to what the CNN sees, so these are hard for the CNN and do not always sound alike. They depend on notes being at the same time and pitch.
