@@ -556,3 +556,38 @@ Plan: `docs/roadmap/phase2_step5b_plan.md`. No new training.
 - **A100 forecast:** about 9.1 hours in total: 8.15 counted, 0.32 for the six conditions, 0.47 for the light edits, about 0.2 for setup and checks. **The limit for step 5b is now 9.5 hours** (user's decision); above that, stop and ask. The forecast is printed in cell 72, before the A100 is needed.
 - **Known before this was fixed:** the 300-query control results of step 5 (right song 97.00 for model 2, 97.67 for 1b) and the baselines above. Predictions: not recorded.
 - **Cells:** 78 scores the light edits. The results are now cells 79 (new conditions) and 80 (light edits).
+
+**Step 5b, cells 72 to 76 (Dec 28, 2026, before any CNN scoring).** All PASS.
+- **Never in training, confirmed:** no whole-melody tempo change and no added notes in any light copy (37,687 training, 4,317 validation) or in the 282,917 copies model 2 saw in 5 of its epochs.
+- **Octave jumps by chance:** in 4.29% of the `switch` training copies (401 of 9,350), with 7.6% of the notes affected in those. Over all light training copies: 1.12%. Over the copies model 2 saw in the 5 epochs: 0.28%, with 9.0% of the notes affected in those; 49 copies had a quarter of the notes or more.
+- **Key plus partial** was 3.2% of the copies model 2 saw.
+- **Copies:** 300 built in every condition, except 299 for `added_10` and `added_25` (one query has too few notes long enough to cut in half). `tempo_slow` cuts off 19.5% of the notes on average. The separate checker found no problem.
+- **Pictures:** the user checked the 12 examples and found them right.
+- **Simple methods** are scored and saved; the results have not been looked at.
+- **A100 forecast:** 9.13 hours in total, limit 9.5.
+
+**Step 5b results (Dec 28, 2026).** Checks: each CNN repeated its saved control scores (largest difference 0.000024); the current CNN and edit distance repeated the version 2 baseline; earlier files unchanged. 95% intervals by song.
+
+| Right song | Model 2 | Model 2 alone | Model 1b | Gap (2 minus 1b) | Against 1b |
+| --- | --- | --- | --- | --- | --- |
+| tempo_fast | 23.33 | fails | 84.67 | -61.33 (-67.35 to -55.15) | FLAG: 15 or more below |
+| tempo_slow | 25.67 | fails | 67.33 | -41.67 (-48.08 to -34.88) | FLAG: 15 or more below |
+| added_10 | 100.00 | handles it | 99.67 | +0.33 (+0.00 to +1.03) | no room to show a gain |
+| added_25 | 99.00 | handles it | 99.33 | -0.33 (-1.74 to +1.04) | no room to show a gain |
+| octave_25 | 96.33 | handles it | 96.67 | -0.33 (-3.31 to +2.35) | no room to show a gain |
+| partial_4_key_5 (seen in training) | 90.33 | handles it | 2.00 | +88.33 (+84.51 to +91.64) | large gain (seen in training) |
+
+- **Main answer:** no gain carried over to an unseen edit. On added notes and octave jumps 1b was already above 85, so a gain could not show. On tempo, model 2 is far below 1b and also below the current CNN (84.33 and 70.00).
+- **What this adds to step 5:** the harder copies fixed the edits they contained, and came with a large loss on tempo, which they did not contain. The cause was not tested, and it is one training run per model.
+- **Simple methods, right song:** edit distance on pitch steps gets 99.83 and 94.28 on tempo, and at least 99 on added notes and octave jumps. Edit distance on raw notes fails on tempo (12.64 and 8.15), because every length changes.
+- **partial_4_key_5:** model 2 (90.33) and 3-grams on pitch steps (88.50) are not clearly different: +1.83 (-3.08 to +6.73). In exact window model 2 is ahead of them, 70.00 against 53.14: +16.86 (+9.86 to +23.29).
+
+All 3,929 light-edit queries:
+
+| | Model 2 | Model 1b | Current CNN | Edit distance (version A) |
+| --- | --- | --- | --- | --- |
+| Right song | 96.05 | 97.17 | 96.69 | 99.58 |
+| Exact window | 88.32 | 88.89 | 85.88 | 98.12 |
+
+- **Light edits:** no gap between the CNNs reaches 15 points, overall or by edit type. The largest right-song gap is `remove`, model 2 minus 1b: -4.33 (-6.18 to -2.59). Edit distance is ahead of both new models on every edit type, in both scores.
+- **Hours:** 9.39 counted, limit 9.5. Part of the scoring ran up to about twice as slow as expected, cause not known. Full tables: `results/phase2/step5b/report.md` and `results/phase2/step5b/light/report.md`.

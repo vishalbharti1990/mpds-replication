@@ -1,6 +1,6 @@
 # Phase 2 step 5b plan: edits model 2 never trained on
 
-Status: **approved Dec 28, 2026, before building or scoring.** Predictions: not recorded. All definitions and reading rules are in the [decision log](../decision_log.md) under step 5b.
+Status: **complete.** Approved Dec 28, 2026, before building or scoring; results are in the decision log. Predictions: not recorded. All definitions and reading rules are in the [decision log](../decision_log.md) under step 5b.
 
 ## Question
 
