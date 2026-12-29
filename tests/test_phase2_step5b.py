@@ -178,6 +178,37 @@ def test_scoring_continues_and_the_report_is_complete(copies, step2, tmp_path, m
         ue.score_cnn("2", tmp_path / "w.pt", "abc", *args)
 
 
+def save_step5b(out, scores_of, ids_of=None):
+    """Score files of every condition. `scores_of` gives each CNN its own score table."""
+    ids = TEST["window_id"].astype(int).tolist()[:6]
+    for c in ue.CONDITIONS:
+        path = out / "cpu" / f"{ue.stem(c)}.csv"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame({"window_id": ids, "right_song": 1.0, "exact": 1.0, "method": "ed_raw"}).to_csv(path, index=False)
+        for m in ue.MODELS:
+            sc.save_cnn(ue.cnn_path(out, m, c), scores_of[m], (ids_of or {}).get((m, c), ids), TEST)
+    return ids
+
+
+def test_each_cnn_keeps_its_own_scores(tmp_path):
+    right = np.eye(6, len(TEST), dtype=np.float32)
+    save_step5b(tmp_path, {"2": right, "1b": -right, "current": np.zeros_like(right)})  # right, wrong, all tied
+    results = ue.load_all(tmp_path, TEST)
+    n = len(TEST)
+    for c in ue.CONDITIONS:
+        got = results[results["condition"] == c].groupby("method")["exact"].mean()
+        assert [got[m] for m in ("2", "1b", "current")] == pytest.approx([1, 0, 1 / n]), c
+
+
+@pytest.mark.parametrize("model", ue.MODELS)
+def test_a_cnn_file_with_another_query_is_refused(tmp_path, model):
+    ids = TEST["window_id"].astype(int).tolist()
+    same = dict.fromkeys(ue.MODELS, np.eye(6, len(TEST), dtype=np.float32))
+    save_step5b(tmp_path, same, {(model, "octave_25"): [*ids[:5], ids[6]]})
+    with pytest.raises(ValueError, match="different queries"):
+        ue.load_all(tmp_path, TEST)
+
+
 def test_examples_are_drawn(copies, tmp_path):
     examples = ue.choose_examples(copies)
     assert all(len(v) == 2 for v in examples.values()) and examples == ue.choose_examples(copies)
@@ -225,6 +256,17 @@ def test_light_edits_continue_and_repeat_the_saved_scores(tmp_path, monkeypatch)
     sc.save_cnn(sc.cnn_path(tmp_path / "saved", "control"), old + 1, ids, test)
     with pytest.raises(RuntimeError, match="does not repeat"):
         le.score("2", tmp_path / "w.pt", "abc", *args)
+
+
+def test_light_edit_gaps_use_the_same_resampled_songs():
+    test = TEST.assign(method=[EDITS[i % 4] for i in range(len(TEST))])
+    low = np.random.default_rng(7).random(len(test)) * 0.98
+    values = {"2": low + 0.02, "1b": low, "current": low, "ed": low}
+    frames = [pd.DataFrame({"window_id": test["window_id"], "method": m, "right_song": v, "exact": v}) for m, v in values.items()]
+    table = le.compare(pd.concat(frames), test, 200)
+    gaps = table[table["what"].isin(["2 - 1b", "2 - current", "2 - ed"])]
+    assert len(gaps) == 2 * 5 * 3 and np.allclose(gaps[["value", "low", "high"]], 2)
+    assert np.allclose(table.loc[table["what"].isin(["1b - current", "1b - ed"]), ["value", "low", "high"]], 0)
 
 
 def test_forecast_counts_what_is_left(tmp_path):

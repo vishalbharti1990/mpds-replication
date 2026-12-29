@@ -31,6 +31,15 @@ def test_pools_are_nested_without_repeats_and_depend_only_on_the_query():
     assert np.array_equal(pools[:, :, :3], ps.make_pools(ids, (4,), 5))  # smaller pools are prefixes
 
 
+def test_every_query_gets_its_own_pool_order():
+    n = 20
+    pools = ps.make_pools(list(range(500, 500 + n)), SIZES, 3)
+    own = np.arange(n)[:, None]
+    for draw in pools:
+        order = draw - (draw > own)  # undo the step over the query itself, which differs even in a shared order
+        assert len({tuple(row) for row in order.tolist()}) == n
+
+
 def test_formula_equals_the_average_over_every_possible_pool():
     rng = np.random.default_rng(0)
     scores = rng.integers(0, 3, (5, 9)).astype(float)  # many ties

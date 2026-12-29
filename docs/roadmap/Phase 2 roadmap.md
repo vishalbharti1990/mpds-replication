@@ -2,7 +2,7 @@
 
 Dec 26, 2026 · @VISHAL BHARTI
 
-**Progress:** steps 0 to 4 are finished. The step 5 plan is approved; the checks and short test run come first. Results are in the [Phase 2 summary](../phase2_summary.md).
+**Progress (Dec 28, 2026):** steps 0 to 5b are finished and reviewed. Step 6 has not started. Results and limits are in the [Phase 2 summary](../phase2_summary.md).
 
 ## Goal
 
@@ -37,7 +37,7 @@ Only steps 3 and 5 need a GPU. Do not start a step until the one before it has p
 
 | Step | Question | GPU | Checkpoint before moving on |
 | --- | --- | --- | --- |
-| 0. Clean the data | Does the Phase 1 result hold without duplicates? | No | No matches left between splits or between different test songs, under the match rule below; Phase 1 rule gives 999; at least 200 test songs and 3,000 windows |
+| 0. Clean the data | Does the Phase 1 result hold with detected duplicates removed? | No | No matches left between splits or between different test songs, under the match rule below; Phase 1 rule gives 999; at least 200 test songs and 3,000 windows |
 | 1. Study the CNN’s mistakes | Does it pick lookalikes? | No | Mistakes counted for both methods |
 | 2. Build harder copies | Do the edits do what their labels say? | No | Every copy differs only as its label says; two examples per condition checked by eye |
 | 3. Score every method | Who survives which edit? | About 1 hour (A100) | Control condition agrees with the step 0 baseline |
@@ -58,6 +58,7 @@ Remove duplicate songs once, and use the clean data everywhere afterwards. The o
 - **Short windows:** report separately any exact matches that remain in windows with fewer than 8 notes.
 - **Which copy stays:** training first, then validation, then test. No song changes split, so the current CNN has not trained on any remaining test window that the match rule can detect. Short windows are the exception, reported above.
 - **Label check:** count how many “not a copy” training pairs were really the same music.
+- **Limit found later:** 122 clean test windows (17 songs) still share a tune with a training song, and this is a low count. Without them the gap is 11.97 instead of 12.24 (exact window) and 2.95 instead of 2.88 (right song).
 - **New baseline:** rescore the light edits on the clean test set. Phase 2 scores are compared with this, not with 96.96% and 83.26%.
 
 ## Step 1: Study the CNN’s mistakes
@@ -116,7 +117,7 @@ Score pools of 10, 100, 1,000 and all clean test originals, each holding the tru
 
 This shows how far the choice of test alone can move a result. It uses saved CNN scores and new code; the code behind Phase 1 stays as it is.
 
-**Result (Dec 27, 2026):** on the light edits, the edit distance lead over the CNN grows from 0.07 points at a pool of 10 to 2.88 with all originals (right song), and edit distance stays ahead. A pool of 10 can hide a failure: the CNN scores 94.36% on the 2-semitone key change there and 30.90% with all originals. Tables: [Phase 2 summary](../phase2_summary.md).
+**Result (Dec 27, 2026):** on the light edits, there is almost no difference between edit distance and the CNN at a pool of 10, and the edit distance lead grows to 2.88 points with all originals (right song). A pool of 10 can hide a failure: the CNN scores 94.36% on the 2-semitone key change there and 30.90% with all originals. Tables: [Phase 2 summary](../phase2_summary.md).
 
 ## Step 5: Retrain, one change at a time
 
@@ -126,7 +127,7 @@ Three models, one seed each (42), all trained in bf16 on clean version 2. The pl
 | --- | --- | --- | --- | --- | --- | --- |
 | 1a | Pictures | Light | Random | Current CNN | Clean retrain | Must |
 | 1b | Pictures | Light | Half lookalikes | 1a | Easy non-copies | Must |
-| 2 | Pictures | Light and harder | Half lookalikes | 1b | Easy copies | Must |
+| 2 | Pictures | Light and harder | Half lookalikes, also with harder edits | 1b | Easy copies | Must |
 | 3 | Notes | Light | Random | 1a | Picture input, simple training | Optional |
 | 4 | Notes | Light and harder | Half lookalikes | 2 | Picture input, hard training | Optional |
 
@@ -141,6 +142,10 @@ Three models, one seed each (42), all trained in bf16 on clean version 2. The pl
 **Lookalike non-copies (models 1b, 2 and 4):** taken from different songs only, and never from listed matches. Other sections of the same song are left out, because a repeated section should not be taught as "not a copy".
 
 Models 3 and 4 need a new network and can move to Chapter 2.
+
+**Result (Dec 28, 2026):** 1a, 1b and 2 are trained and scored, one run each. Model 2 is far above 1b on most of the harder edits it trained on (right song: 99.67 against 8.67 on the 5-semitone key change). Its non-copies also use harder edits, so the gap is not only about the copies.
+
+**Step 5b, edits model 2 never trained on:** no measurable gain, and a large loss on the time stretch: all note times stretched by 1.25 against the bar grid, or squeezed by the same factor (23.33 and 25.67 against 84.67 and 67.33 for 1b). The likely reason is that model 2 learned to ignore exact pitch. This is supported, not proven. The plan is in [phase2_step5b_plan.md](phase2_step5b_plan.md), which calls this edit "tempo". Tables and limits: [Phase 2 summary](../phase2_summary.md).
 
 ### What to do after step 3
 

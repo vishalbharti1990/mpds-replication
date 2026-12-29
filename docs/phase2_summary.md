@@ -1,14 +1,14 @@
 # Phase 2 Summary: which methods survive harder edits?
 
-**Status (Dec 27, 2026):** steps 0 to 4 are finished. Steps 5 and 6 have not started.
+**Status (Dec 28, 2026):** steps 0 to 5b are finished and have been reviewed ([data](reviews/review_A.md), [scoring](reviews/review_B.md), [training](reviews/review_C.md)). No reported score was found to be wrong; the wording and limits below were corrected. Step 6 has not started.
 
-All scores are **expected top-1, averaged over ties**, on light synthetic edits. Two scores are reported: **exact window** (the true original comes first) and **right song** (any window from the correct song counts). Right song was added after seeing step 1 results. Where a table shows one score, it is exact window. Intervals are 95%, from 2,000 bootstrap resamples by song, seed 42. The plan is in [Phase 2 roadmap](<roadmap/Phase 2 roadmap.md>) and every decision is in the [decision log](decision_log.md).
+All scores are **expected top-1, averaged over ties**, on synthetic edits. Steps 0 and 1 use light edits, steps 3, 5 and 5b mostly harder ones, and step 4 both. Two scores are reported: **exact window** (the true original comes first) and **right song** (any window from the correct song counts). Right song was added after seeing step 1 results. From step 3 it is the main score, and the main tables show it. In steps 0 and 1, a table with one score shows exact window unless it says otherwise. Intervals are 95%, from 2,000 bootstrap resamples by song, seed 42. The plan is in [Phase 2 roadmap](<roadmap/Phase 2 roadmap.md>) and every decision is in the [decision log](decision_log.md).
 
 ## Step 0: clean the data
 
 ### Main result
 
-Edit distance still beats the CNN on duplicate-free test data.
+Edit distance still beats the CNN on test data with detected duplicates removed.
 
 **Exact window**
 
@@ -26,10 +26,18 @@ Edit distance still beats the CNN on duplicate-free test data.
 | **Clean version 2 (main)** | 262 / 3,929 | **99.58%** (99.37 to 99.76) | **96.69%** (96.06 to 97.30) | **2.88** (2.30 to 3.50) |
 | Clean version 1 (sensitivity check) | 255 / 3,800 | 99.57% (99.37 to 99.76) | 96.84% (96.22 to 97.43) | 2.73 (2.14 to 3.34) |
 
-- **Duplicates do not explain the gap.** 200 random sets of whole songs from the original test set, the same size as version 2, give a gap of 13.36 on average (range 11.94 to 14.61). The clean gap of 12.24 is inside that range.
+- **The detected duplicates do not explain the gap.** 200 random sets of whole songs from the original test set, the same size as version 2, give a gap of 13.36 on average (range 11.94 to 14.61). The clean gap of 12.24 is inside that range.
 - **Edit distance** on the clean set (98.12%) is also inside the random range (mean 97.29%, range 96.45 to 98.26).
 - **The CNN** on the clean set (85.88%) is slightly above the highest random set (mean 83.94%, range 82.18 to 85.70).
-- The CNN was not retrained. These results do not show what duplicates did to its training beyond the label count below.
+- **Some shared tunes remain.** A later check found 122 clean test windows, from 17 songs, that share a tune with a clean training song. This is a low count: the check found only 21 of 34 known duplicates, and 414 windows were too short to test. Without them the gap barely changes:
+
+| Test set | Songs / windows | Gap, exact window | Gap, right song |
+| --- | --- | --- | --- |
+| Clean version 2 | 262 / 3,929 | 12.24 (10.53 to 14.15) | 2.88 (2.30 to 3.50) |
+| Without the 122 windows | 261 / 3,807 | 11.97 (10.27 to 13.89) | 2.95 (2.36 to 3.59) |
+| Without all 17 songs | 245 / 3,600 | 12.01 (10.15 to 14.01) | 3.04 (2.43 to 3.74) |
+
+- The CNN was not retrained in step 0. These results do not show what duplicates did to its training beyond the label count below.
 
 **Phase 2 scores are compared with the version 2 baseline**, not with 96.96% and 83.26%.
 
@@ -125,7 +133,9 @@ Both scores rose by 1 to 3 points. Edit distance had been predicted to fall by 5
 - 10 of the 12 known mislabeled copies are still in the version 2 test set (version 1: 6).
 - 14 exact matches remain in windows with fewer than 8 notes.
 - The by-eye check used version 1 pairs. Version 2 has no separate count of 10 pairs.
-- The duplicate rule only finds what it can match. Other reworkings of the same music may remain.
+- The duplicate rule only finds what it can match. The same tune shifted by a bar or two can fall below the 90% cutoff, and other reworkings may remain. The 122 windows above are a low count.
+- Shared tunes inside the test set were not searched for. The later check compared test with training only.
+- 2 of the 446 song links depend on windows that are nearly all one note, so they may be accidental.
 - One CNN training run (seed 42, bf16), trained on data with duplicates.
 
 ## Step 1: the CNN's mistakes
@@ -173,7 +183,7 @@ In most CNN mistakes the true original overlaps the copy more than the wrong pic
 
 ### What it shows and does not show
 
-- The CNN has trouble telling close lookalikes apart. Its training non-copies always came from other songs, which may be why. Step 5 has to test causes.
+- The CNN has trouble telling close lookalikes apart. Its training non-copies always came from other songs, which may be why. Step 5 tried lookalike non-copies from other songs only, with no real effect on its main comparisons. Same-song lookalikes were not tested.
 - Edit distance's mistakes are from the same song just as often. It makes far fewer.
 - In 10 random CNN mistakes, 8 picks are from the same song and most look almost the same as the true original. Only 1 shares 4 bars.
 - "Shares 4 bars" needs start bars exactly 4 apart, so songs with skipped bars may be undercounted.
@@ -227,7 +237,7 @@ In most CNN mistakes the true original overlaps the copy more than the wrong pic
 
 The 1,000 step 2 queries against all 3,929 version 2 clean test originals, 9 methods, 16 conditions. Right song is the main score, decided before scoring. The CNN is the Phase 1 checkpoint, unchanged; nothing was trained. The rules are in the [step 3 plan](roadmap/phase2_step3_plan.md).
 
-**No single method survives every edit.** The CNN fails on key changes, short or moved partial copies and the combined edit, and drops on the 2-beat shift.
+**No single method survives every edit.** The CNN tested here (the current CNN, before step 5) fails on key changes, short or moved partial copies and the combined edit, and drops on the 2-beat shift.
 
 | Edit | Survive it (right song) | Do not |
 | --- | --- | --- |
@@ -305,7 +315,7 @@ Expected top-1 in percent. **Bold:** the best method for that condition, and any
 ### What else it shows
 
 - **Position matters to the CNN.** Moving the same 4 bars takes it from 58.46% to 16.62%. Best section on notes stays at 99.38%.
-- **Rests and lengths rescue raw notes after a key change.** At 5 semitones, edit distance gets 83.04% with them and 2.24% on pitches only.
+- **Raw notes survive a key change probably because of the rests,** which still match when the pitches do not. At 5 semitones, edit distance gets 83.04% on raw notes and 2.24% on pitches only. Best section on notes, which keeps the lengths but drops the rests, gets 29.37%. This is a hint, not proof: rests and lengths were not tested separately, and best section is a different method.
 - **Exact window is much lower on partial copies**, and the best method can differ: edit distance on raw notes leads at 4 and 6 bars.
 - **The query sets agree.** Results on the 921 queries with all 16 copies, and without the copies whose picture is identical to the original, tell the same story.
 
@@ -320,13 +330,15 @@ Expected top-1 in percent. **Bold:** the best method for that condition, and any
 - **Partial copies reuse the copied bars note for note**, which favors methods that match exact sections.
 - **The combined method was added after step 2**, knowing it would probably do well. So was edit distance on pitches only.
 - **Lengthened notes are barely tested.** About 76% of changed notes got shorter (2,310 / 5,772 / 11,504 shorter against 732 / 1,752 / 3,548 longer). The "longer only" groups have 52, 11 and 5 queries.
+- **Intervals of 100.00 to 100.00 are too narrow.** Resampling shows no uncertainty when no query fails, so comparisons close to 100% look more certain than they are.
+- **Rescored with separate code:** control, key_5, partial_2, combined and partial_4_moved, with no differences. The other 11 conditions were not.
 - The step 2 limits still apply. These are synthetic edits, not real plagiarism cases, and one CNN training run.
 
 ## Step 4: vary the pool size
 
 Pools of 10, 100, 1,000 and all 3,929 originals, each holding the true original, with 20 random draws. Every method got the same pools. CPU only, with the saved CNN scores. The rules are in the [step 4 plan](roadmap/phase2_step4_plan.md).
 
-**The edit distance lead over the CNN grows from 0.07 points at a pool of 10 to 2.88 with all originals.**
+**There is almost no difference between edit distance and the CNN at a pool of 10. The edit distance lead grows to 2.88 points with all originals.**
 
 Right song on the light edits, 3,929 queries, with 95% intervals by song:
 
@@ -336,6 +348,8 @@ Right song on the light edits, 3,929 queries, with 95% intervals by song:
 | 100 | 99.67 (99.51 to 99.83) | 99.12 (98.89 to 99.33) | 0.55 (0.33 to 0.79) |
 | 1,000 | 99.60 (99.41 to 99.78) | 97.58 (97.10 to 98.03) | 2.02 (1.59 to 2.50) |
 | all | 99.58 (99.37 to 99.76) | 96.69 (96.06 to 97.30) | 2.88 (2.30 to 3.50) |
+
+The table averages 20 random draws. Worked out exactly over all possible pools, the gap at 10 is 0.06 points (0.00 to 0.12).
 
 ### A small pool can hide a failure
 
@@ -369,7 +383,7 @@ Chance alone gives 10% in a pool of 10.
 
 ### Does the winner change?
 
-- **Light edits:** no. Edit distance is ahead at every size, though only barely at 10.
+- **Light edits:** no. Edit distance is ahead at every size, but at 10 there is almost no difference.
 - **The 16 conditions, right song:** no clear change in which method is best.
 - **Exact window:** clear changes on the 4-bar partial copy only:
 
@@ -388,31 +402,151 @@ Chance alone gives 10% in a pool of 10.
 - partial_6, Right song (main): 2 ED pitch steps ahead at pool 1,000, all; CNN ahead at pool 10, 100.
 - partial_6, Exact window: 2 ED pitch steps ahead at pool 1,000, all; CNN ahead at pool 10.
 
-A further 19 are weak: only the sign of the gap changes.
+A further 18 are weak: only the sign of the gap changes.
 
 ### Checks
 
 - Pool checks (true original included, nested, same for every method): PASS.
 - Full pool: 98.12 / 85.88 (exact window) and 99.58 / 96.69 (right song). PASS.
-- All 16 conditions matched step 3 at the full pool.
+- All 16 conditions matched step 3 at the full pool. Both use the same scoring code, so this shows that the result repeats, not that it is right.
 - 20 draws against the exact formula: largest difference 0.382 points (3-grams on raw notes, 5-semitone key change, pool 10), under the 0.5 limit.
 - Largest standard deviation between draws: 0.26 points on the light edits, 1.21 in the 16 conditions.
 - Earlier files unchanged: PASS.
 
 ### Limits
 
+- The pool check does not test directly that the true original is included or that every method got the same pools. Both follow from how the code builds the pools. A separate check of the light edits agreed; the 16 harder conditions were not rescored with separate code.
 - With this many comparisons, a few clear changes could be chance.
 - Right song means less in small pools, which rarely hold another window from the same song.
 - These are not the Phase 1 pool numbers, which used the original test set, one draw and random tie-breaking.
 
-## Steps 5 and 6
+## Step 5: retrain the CNN
+
+Three new CNNs, trained on the clean version 2 data with the same network. Each was scored on the same 300 step 3 queries, against all 3,929 originals. The rules, including the harder copies used in training, are in the [step 5 plan](roadmap/phase2_step5_plan.md) and the [decision log](decision_log.md).
+
+| Model | Copies in training | Non-copies in training | Best epoch (stopped at) |
+| --- | --- | --- | --- |
+| 1a | Light edits | Random, from other songs | 72 (97) |
+| 1b | Light edits | Half are lookalikes from other songs | 57 (82) |
+| 2 | 25% light, 75% harder (key, pitch, rhythm, time shift, partial, or two of these) | Same partner songs as 1b, but a non-copy that shows a copy uses the harder edits too | 64 (89) |
+
+**Every CNN result here is one training run.** The intervals do not cover run-to-run variation, so gaps between CNNs under about 15 points are not treated as real effects. By the decision log, that rule was set after seeing 1a and before seeing 1b and 2. Git confirms only that it came before the model 2 results.
+
+**Model 2 differs from 1b in two ways:** its copies and its non-copies both use harder edits. The gap between them is not only about the copies.
+
+**Training on harder copies gave large gains on most of the edits it contained.**
+
+Right song, 300 queries:
+
+| Condition | Current CNN | 1a | 1b | Model 2 | Model 2 minus 1b |
+| --- | --- | --- | --- | --- | --- |
+| control (main) | 98.00 | 97.00 | 97.67 | 97.00 | -0.67 (-2.91 to +1.33) |
+| key_5 (main) | 4.33 | 5.00 | 8.67 | 99.67 | **+91.00** (+87.75 to +94.12) |
+| partial_4_moved (main) | 11.67 | 14.07 | 11.67 | 72.67 | **+61.00** (+55.08 to +66.77) |
+| combined (main) | 4.67 | 5.33 | 6.00 | 98.00 | **+92.00** (+88.78 to +95.07) |
+| key_2 | 26.67 | 12.33 | 38.00 | 100.00 | **+62.00** (+56.58 to +67.75) |
+| pitch_50 | 90.00 | 81.67 | 81.00 | 98.67 | **+17.67** (+12.87 to +22.76) |
+| partial_2 | 6.33 | 4.69 | 6.00 | 81.00 | **+75.00** (+69.93 to +79.67) |
+| partial_4 | 57.00 | 46.00 | 38.67 | 91.00 | **+52.33** (+45.95 to +58.33) |
+| partial_6 | 92.67 | 87.67 | 86.00 | 96.00 | +10.00 (+5.63 to +14.43) |
+| shift_2 | 86.00 | 79.00 | 86.67 | 86.33 | -0.33 (-5.09 to +4.25) |
+
+**Bold:** 15 points or more, with an interval that leaves out zero. On the six conditions not shown (pitch 10 and 25%, rhythm 10, 25 and 50%, shift 0.5) every CNN is above 96%.
+
+- **The 2-beat shift did not improve,** although time shifts were in training.
+- **`combined` was new only as a combination.** Model 2 trained on key changes and on pitch changes, never on both together.
+- **Finding the exact window is harder.** On the moved 4-bar copy, model 2 finds the right song in 72.67% and the exact window in 23.17%.
+- **Lookalike non-copies alone (1b against 1a)** made no real difference on the four main comparisons. The one gap above 15 points is key_2 (+25.67), where 1a was unusually low.
+
+## Step 5b: edits model 2 never trained on
+
+Five edits that were not in training, and one that was, on the same 300 queries. A check of the real training copies found no whole-melody time stretch and no added notes. Octave jumps happen by chance in 0.28% of the copies model 2 saw in the 5 epochs checked. The rules are in the [step 5b plan](roadmap/phase2_step5b_plan.md).
+
+**There was no measurable gain on the unseen edits, and a large loss on the time stretch.**
+
+**Time stretch:** all note times stretched by 1.25 against the bar grid (`tempo_slow`), or squeezed by the same factor (`tempo_fast`). The saved names say "tempo", but this is not a tempo change. Windows are stored in beats, so a real tempo change leaves the data identical.
+
+Right song:
+
+| Condition | Current CNN | 1b | Model 2 | Model 2 minus 1b | Reading |
+| --- | --- | --- | --- | --- | --- |
+| Time stretch, squeezed by 1.25 | 84.33 | 84.67 | 23.33 | **-61.33** (-67.35 to -55.15) | Large loss |
+| Time stretch, stretched by 1.25 | 70.00 | 67.33 | 25.67 | **-41.67** (-48.08 to -34.88) | Large loss |
+| 10% added notes | 100.00 | 99.67 | 100.00 | +0.33 (+0.00 to +1.03) | No room to show a gain |
+| 25% added notes | 99.67 | 99.33 | 99.00 | -0.33 (-1.74 to +1.04) | No room to show a gain |
+| 25% of notes moved an octave | 99.00 | 96.67 | 96.33 | -0.33 (-3.31 to +2.35) | No room to show a gain |
+| 4 bars moved 5 semitones (**seen in training**) | 3.00 | 2.00 | 90.33 | **+88.33** (+84.51 to +91.64) | Large gain |
+
+- **Added notes and octave jumps could not show a gain,** because 1b was already above 96% on all three. They show only that model 2 did not lose there.
+- **Likely reason for the time-stretch loss: model 2 learned to ignore exact pitch. This is supported, not proven.** Model 2 is far below both 1b and the current CNN, and a review found no bug.
+  - **For it:** about 25% of its training copies change key, and it scores 99.67% on key_5. In a simple search without a CNN (100 queries), the pitches used were enough to find 100% of the squeezed copies and 90% of the stretched ones. Allowing any key cut an overlap search from about 25% to 6 to 9%.
+  - **Missing:** the simple search shows what information is left, not what the network uses. No model was trained without key changes.
+- **4 bars in another key:** model 2 (90.33) and 3-grams on pitch steps (88.50) are not clearly different on right song. Model 2 is better on exact window, 70.00 against 53.14.
+
+### No single method is reliable on every condition
+
+Each method's worst right-song score across all 22 conditions (16 from step 3, 6 from step 5b), on the same 300 queries:
+
+| Method | Worst score | Condition |
+| --- | --- | --- |
+| CNN, model 2 | 23.33 | Time stretch, squeezed by 1.25 |
+| Combined (edit distance on raw notes or pitch steps)\* | 11.30 | Partial copy, 2 bars |
+| Edit distance, pitch steps | 10.09 | Pitch change, 50% |
+| 3-grams, pitch steps | 8.67 | Pitch change, 50% |
+| Edit distance, raw notes | 8.15 | Time stretch, stretched by 1.25 |
+| Best section, pitch steps | 8.00 | Pitch change, 50% |
+| Best section, notes | 3.45 | Time stretch, stretched by 1.25 |
+| Current CNN | 3.00 | 4 bars moved 5 semitones |
+| CNN, model 1b | 2.00 | 4 bars moved 5 semitones |
+| Edit distance, pitches only\* | 1.08 | 4 bars moved 5 semitones |
+| 3-grams, raw notes | 0.71 | Time stretch, stretched by 1.25 |
+
+\* Added after step 2. The two added-note conditions have 299 queries. Model 1a is left out because it was not scored on the step 5b conditions. This table was made after seeing the results, so it describes them and is not a planned test. Model 2 has the highest worst score, but 23.33% is still a failure.
+
+### All light edits
+
+3,929 queries, the full clean test set:
+
+| | Model 2 | 1b | Current CNN | Edit distance (version A) |
+| --- | --- | --- | --- | --- |
+| Right song | 96.05 (95.39 to 96.67) | 97.17 (96.59 to 97.74) | 96.69 (96.06 to 97.30) | 99.58 (99.37 to 99.76) |
+| Exact window | 88.32 (86.97 to 89.57) | 88.89 (87.36 to 90.39) | 85.88 (83.97 to 87.60) | 98.12 (97.71 to 98.54) |
+
+No gap between the CNNs reaches 15 points, overall or for any edit type. Edit distance is ahead of both new models on every edit type, in both scores.
+
+### What steps 5 and 5b show and do not show
+
+- **They show** that this network can learn key changes, partial copies and pitch changes when copies like these are in its training.
+- **They do not show that training fixes the CNN.** No gain showed on any new kind of edit. Three of the five had no room to show one, and model 2 did much worse than 1b on the two time stretches.
+- **They do not rule out the network as part of the problem.** Every model used the same network and the same picture input, so neither was tested.
+- **They do not separate the causes** of the differences between the current CNN and the new models: data, stopping rule and pairs changed together. Between 1b and 2, copies and non-copies changed together.
+
+### Checks
+
+- The best weights of each new model gave the same validation loss again.
+- Saved scores were repeated before each new scoring run (largest difference 0.000024, limit 0.001).
+- Every step 5b copy passed a separate check, and 12 examples were checked by eye.
+- Earlier files unchanged: PASS.
+
+### Limits
+
+- One training run per model, seed 42.
+- **Similar test and training songs:** 18 of the 262 test songs have a window at least 85% similar to a training window (41 at 80% or more), and 2 test windows are identical to a training window. The effect on the scores was not measured.
+- **Shared tunes:** of the 300 queries, 7 are among the 122 windows from step 0 and 21 come from those 17 songs. Models 1a, 1b and 2 were not rescored without them.
+- **Validation windows:** the 300 validation windows used as hosts in the test's partial copies were also used to choose the best epoch, for all three models. The effect is probably very small.
+- **Model 2's own training pairs were not rebuilt** in the review. Its code, copy counts and log were checked. For 1a and 1b, the sets that were rebuilt matched.
+- 300 queries for the 22 conditions, so scores differ from step 3's 1,000 queries (by up to 5 points for the current CNN).
+- The squeezed copies leave the end of the window empty. In real music the next bars would fill it. The stretched copies lose 19.5% of their notes at the end.
+- Methods that ignore note lengths see no change in the squeezed copies, an easy case for them.
+- "Added notes" also changes existing notes: each new note takes the second half of an original note, which becomes half as long.
+- Only five unseen edits were tested, and three of them had no room to show a gain.
+- These are synthetic edits, not real plagiarism cases.
+
+## Step 6
 
 | Step | Question | Status |
 | --- | --- | --- |
-| 5. Retrain | Duplicates, training pairs or picture? | Not started |
 | 6. Close out | What can Paper 1 claim? | Not started |
-
-**Decided for step 5:** lookalike non-copies come from different songs only, never from listed matches. Same-song sections are left out because a repeated section should not be taught as "not a copy".
 
 ## Files
 
@@ -432,4 +566,9 @@ A further 19 are weak: only the sign of the gap changes.
 | `src/score_methods.py` | Step 3 |
 | `results/phase2/step4/` (Drive) | Step 4 scores, chart and `step4_report.md` |
 | `src/pool_size.py` | Step 4 |
+| `checkpoints/phase2_step5/` (Drive) | Best weights of models 1a, 1b and 2 |
+| `results/phase2/step5/` (Drive) | Step 5 scores, training logs and reports |
+| `src/hard_pairs.py`, `src/lookalike_rule.py`, `src/retrain.py`, `src/retrain_score.py` | Step 5 |
+| `results/phase2/step5b/` (Drive) | Step 5b copies, scores and reports |
+| `src/unseen_edits.py`, `src/light_edits.py` | Step 5b |
 | [Step 0 plan](roadmap/phase2_step0_plan.md) | Rules and definitions |

@@ -578,7 +578,7 @@ Plan: `docs/roadmap/phase2_step5b_plan.md`. No new training.
 | partial_4_key_5 (seen in training) | 90.33 | handles it | 2.00 | +88.33 (+84.51 to +91.64) | large gain (seen in training) |
 
 - **Main answer:** no gain carried over to an unseen edit. On added notes and octave jumps 1b was already above 85, so a gain could not show. On tempo, model 2 is far below 1b and also below the current CNN (84.33 and 70.00).
-- **What this adds to step 5:** the harder copies fixed the edits they contained, and came with a large loss on tempo, which they did not contain. The cause was not tested, and it is one training run per model.
+- **What this adds to step 5:** the harder copies gave large gains on most of the edits they contained, and came with a large loss on tempo, which they did not contain. The cause was not tested, and it is one training run per model.
 - **Simple methods, right song:** edit distance on pitch steps gets 99.83 and 94.28 on tempo, and at least 99 on added notes and octave jumps. Edit distance on raw notes fails on tempo (12.64 and 8.15), because every length changes.
 - **partial_4_key_5:** model 2 (90.33) and 3-grams on pitch steps (88.50) are not clearly different: +1.83 (-3.08 to +6.73). In exact window model 2 is ahead of them, 70.00 against 53.14: +16.86 (+9.86 to +23.29).
 
@@ -591,3 +591,34 @@ All 3,929 light-edit queries:
 
 - **Light edits:** no gap between the CNNs reaches 15 points, overall or by edit type. The largest right-song gap is `remove`, model 2 minus 1b: -4.33 (-6.18 to -2.59). Edit distance is ahead of both new models on every edit type, in both scores.
 - **Hours:** 9.39 counted, limit 9.5. Part of the scoring ran up to about twice as slow as expected, cause not known. Full tables: `results/phase2/step5b/report.md` and `results/phase2/step5b/light/report.md`.
+
+### Corrections after three reviews (Dec 28, 2026)
+Reviews: [A, data and copies](reviews/review_A.md), [B, scoring](reviews/review_B.md), [C, training](reviews/review_C.md). No reported score was found to be wrong. No experiment was rerun, and no result file, source code or saved condition name was changed. Older entries stay as written; where they differ from this entry, this entry is right.
+
+| # | Correction | Why |
+| --- | --- | --- |
+| 1 | "Tempo" is now "time stretch": all note times stretched by 1.25 against the bar grid (`tempo_slow`), or squeezed by the same factor (`tempo_fast`). The code and files keep the old names, and so does the step 5b plan | Windows are stored in beats, so a real tempo change leaves the data identical. A tempo change was never tested |
+| 2 | "Duplicate-free" is now "with detected duplicates removed" | The rule misses some shared tunes |
+| 3 | Added: 122 clean test windows (17 songs) share a tune with a training song. Exact-window gap without the windows 11.97, without the songs 12.01, instead of 12.24. Right song 2.95 and 3.04, instead of 2.88 | Shows the size of what the rule missed. It is a low count: 21 of 34 known duplicates found, 414 windows too short to test |
+| 4 | Model 2's non-copies also use harder edits. The step 5 entry calls the copies "the one change from 1b" | When a non-copy shows a copy of the other song, model 2 makes it with the harder recipe. The gap to 1b is not only about the copies |
+| 5 | Likely reason for the time-stretch loss: model 2 learned to ignore exact pitch. Supported, not proven. The step 5b entry says the cause was not tested | Review C found no bug, and its checks fit this reason. No model was trained without key changes |
+| 6 | "Rests and lengths rescue raw notes after a key change" is now "probably because of the rests" | Best section on notes keeps the lengths, drops the rests and gets 29.37% against 83.04%. Rests and lengths were not tested separately |
+| 7 | 18 weak changes of places with the CNN in step 4, not 19 | Miscounted. The saved notebook output lists 18 |
+| 8 | Pool of 10: "almost no difference" instead of "0.07 points" | The exact gap is 0.06 points (0.00 to 0.12). The 0.07 came from 20 random draws |
+| 9 | The summary's opening now says which steps use harder edits and which score the tables show | It still described step 0 only, so a right-song score could be read as exact window |
+| 10 | Status lines updated in `CLAUDE.md`, `README.md` and both roadmaps | They were out of date |
+| 11 | The 15 links sampled in the 109-song group involve one **or two** repeated pitches. The version 2 entry says one | The diagnostic output says one or two |
+
+**Limits added to the summary**
+- **Data (A):** shared tunes inside the test set were not searched for; 2 of 446 song links may be accidental; the stretched copies lose 19.5% of their notes; "added notes" also halves the original note that is split.
+- **Step 5 queries (A):** 7 of the 300 are among the 122 windows, and 21 come from those 17 songs. The new models were not rescored without them.
+- **Scoring (B):** intervals of 100.00 to 100.00 are too narrow; two step 4 checks sound stronger than they are; git confirms the 15-point rule only as set before the model 2 results; 11 step 3 conditions and the 16 harder conditions of step 4 were not rescored with separate code.
+- **Training (C):** 18 of 262 test songs have a window at least 85% similar to a training window (41 at 80% or more); 2 test windows are identical to a training window; the 300 validation windows used as hosts in the test's partial copies also helped choose the best epoch; model 2's own training pairs were not rebuilt.
+
+**Tests added:** one for each of the 10 planted bugs that the old tests missed (review B, M1), in `tests/test_phase2_step3.py`, `test_phase2_step4.py` and `test_phase2_step5b.py`. Each passes on the real code and fails when its bug is planted in a scratch copy.
+
+**Two failing tests in `tests/test_phase0.py` (checked Dec 28, 2026, not fixed).** Both are mistakes in the tests. The code they test is right, and no Phase 1 or Phase 2 result is affected.
+- **`test_replay_song_segmentation_filters_and_duplicates`:** it compares a whole pandas column with `pytest.approx`, which gives False even when every value is close enough. The values are right (1.3333 for 4/3), and the checks after that line also hold. The code that made the real windows (`src/data/segment.py`) keeps the same windows on this example.
+- **`test_generate_step5_suite_and_diff_table`:** it expects a copy moved to another key to have an edit distance of 16, one edit per note. The made-up melody is a repeating scale, so after a 3-semitone move most notes line up again a few places later, and the right distance is 11. RapidFuzz also gives 11, and agrees with the Phase 0 edit distance on 2,000 random pairs.
+- **Why no result is affected:** both functions are in `src/phase0.py`, which only the Phase 0 notebook work uses. No other file in `src/` imports it.
+- **Other failures on the user's Mac:** five older tests in `test_extract.py`, `test_pairs.py` and `test_screen_lmd.py` fail there because they write to Colab's `/content/drive`.

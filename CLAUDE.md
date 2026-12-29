@@ -2,7 +2,7 @@
 
 PhD research project. We replicated "Music Plagiarism Detection Based on a Siamese CNN" (MPD-S; Park et al., HCIS 2022), then found that a simple edit distance beats the CNN. The work is now a study of how the test setup changes which method wins. Paper 1 targets ISMIR 2027.
 
-**Status (Dec 27, 2026):** Phases 0 and 1 are finished and frozen. Phase 2 steps 0 (duplicate-free data), 1 (the CNN's mistakes), 2 (harder copies), 3 (scoring every method) and 4 (pool size) are finished; the findings are in `docs/phase2_summary.md`. Step 5 (retraining, needs a GPU) is next. The plan is in `docs/roadmap/Phase 2 roadmap.md`.
+**Status (Dec 28, 2026):** Phases 0 and 1 are finished and frozen. Phase 2 steps 0 (data with detected duplicates removed), 1 (the CNN's mistakes), 2 (harder copies), 3 (scoring every method), 4 (pool size), 5 (retraining models 1a, 1b and 2) and 5b (edits model 2 never trained on) are finished; the findings are in `docs/phase2_summary.md`. Three reviews found no wrong score, and their corrections are applied. Step 6 (close out) is next. The plan is in `docs/roadmap/Phase 2 roadmap.md`.
 
 **Main dataset from now on:** clean version 2, `results/phase2/step0_v2/clean_v2/`. Version 1, `results/phase2/step0/clean_v1/`, is a sensitivity check. Version 2 adds one rule: pitch-step matches need at least 3 different pitches in both windows. It was added after seeing version 1 scores, because of false links, and is the last change to the duplicate rule.
 
@@ -17,6 +17,12 @@ PhD research project. We replicated "Music Plagiarism Detection Based on a Siame
 - Report two scores everywhere: **exact window** and **right song** (any window from the correct song counts). Right song was added after seeing step 1 results. From step 3, right song is the main score.
 - Do not start GPU work or training without asking. Save after each condition so a disconnect loses nothing.
 - Explain things in short, plain language.
+- Use the corrected wording:
+  - "Time stretch", not "tempo": all note times stretched by 1.25 against the bar grid. A real tempo change leaves the data identical. The code and files keep the names `tempo_fast` and `tempo_slow`.
+  - "With detected duplicates removed", not "duplicate-free".
+  - "Model 2 learned to ignore exact pitch" is the likely reason for its time-stretch loss: supported, not proven.
+- Do not treat gaps between single CNN training runs under about 15 points as real effects.
+- Do not rewrite old decision log entries. Add a dated correction instead.
 - Commit only when the user asks.
 
 ## Never change
@@ -55,6 +61,11 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `docs/roadmap/phase2_step3_plan.md` | Rules and definitions for step 3 |
 | `src/pool_size.py` | Phase 2 step 4: smaller candidate pools |
 | `docs/roadmap/phase2_step4_plan.md` | Rules and definitions for step 4 |
+| `src/hard_pairs.py`, `src/lookalike_rule.py`, `src/retrain.py`, `src/retrain_score.py`, `src/step5_checks.py` | Phase 2 step 5: training pairs, training, scoring and checks |
+| `src/unseen_edits.py`, `src/light_edits.py` | Phase 2 step 5b: the new edits, and all light edits |
+| `docs/roadmap/phase2_step5_plan.md`, `phase2_step5b_plan.md` | Rules and definitions for steps 5 and 5b |
+| `docs/reviews/` | Reviews A (data), B (scoring) and C (training) of Phase 2 |
+| `notebooks/review_checks.ipynb`, `review_checks_B.ipynb`, `review_checks_C.ipynb` | The check notebooks behind the reviews |
 
 **On Google Drive only**
 
@@ -72,6 +83,9 @@ Paths under "In the repo" are relative to this folder. Paths under "On Google Dr
 | `results/phase2/step2/` | The harder copies (cells 30-35) |
 | `results/phase2/step3/` | Step 3 scores and report (cells 36-43) |
 | `results/phase2/step4/` | Step 4 pool scores and report (cells 44-48) |
+| `checkpoints/phase2_step5/` | Best weights of models 1a, 1b and 2 |
+| `results/phase2/step5/` | Step 5 scores, training logs and reports |
+| `results/phase2/step5b/` | Step 5b copies, scores and reports |
 
 ## The experiment
 
@@ -113,7 +127,7 @@ Say "edit distance beats our trained CNN on light synthetic edits". Do not say i
 
 ## Known problems
 
-- **Duplicates:** the same music appears under different song IDs. 999 of 5,112 test windows match training. Phase 2 step 0 fixes this.
+- **Duplicates:** the same music appears under different song IDs. 999 of 5,112 test windows match training. Phase 2 step 0 removes the ones its rule detects. 122 clean test windows (17 songs) still share a tune with a training song, and that is a low count.
 - **Repeated-note windows:** Some windows repeat one or two notes and may not be real melodies.
 - **`transfer` ignores k.** It always swaps two whole bars.
 - **`reverse` with k=1 acts like k=2.** This is intentional.
@@ -121,10 +135,11 @@ Say "edit distance beats our trained CNN on light synthetic edits". Do not say i
 - **Deleting an element shifts everything after it** to the left in the picture.
 - **Scoring precision:** score the CNN in fp32 with TF32 off. bf16 scoring created false ties.
 - **Odd meters:** one odd-meter song matched only 35.8% of its notes. The likely cause is overflowing odd-meter bars.
-- **Not yet tested:** other training seeds and full-precision training.
+- **Model 2 differs from 1b in its copies and its non-copies.** Both use harder edits, so the gap is not only about the copies.
+- **Not yet tested:** other training seeds, full-precision training, and model 2 without key changes.
 
 ## Untested ideas about why the CNN loses
 
 Treat these as hypotheses: it reads pixels instead of notes, its non-copies were too easy, it was never trained to rank, or duplicates in training put wrong labels in its data. Phase 2 steps 0, 1 and 5 test them.
 
-So far: step 0 found that duplicates do not explain the gap. Step 1 found that most CNN mistakes are lookalikes from the same song (77.89%, about the same share as edit distance's mistakes). It does not show the cause.
+So far: step 0 found that duplicates do not explain the gap. Step 1 found that most CNN mistakes are lookalikes from the same song (77.89%, about the same share as edit distance's mistakes). It does not show the cause. Step 5 found that lookalike non-copies from other songs made no real difference on the main comparisons, and that training on harder copies gave large gains on most of the edits it contained. Step 5b found no measurable gain on unseen edits, and a large loss on the time stretch. The picture input was not tested.

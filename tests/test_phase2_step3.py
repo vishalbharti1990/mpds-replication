@@ -1,6 +1,7 @@
 """Tests for Phase 2 step 3 on made-up data."""
 
 import json
+import shutil
 
 import numpy as np
 import pandas as pd
@@ -36,6 +37,11 @@ def test_pitches_only_ignores_rests_and_lengths():
     m = sc.cpu_matrices([a], [b])
     assert m["ed_pitch"][0, 0] == 1 and m["ed_raw"][0, 0] < 1
     assert m["section_notes"][0, 0] == 0  # the lengths differ
+
+
+def test_best_section_on_notes_ignores_rests():
+    plain, rests = window(60, 62, 64), window(60, -1, 62, -1, 64)
+    assert sc.cpu_matrices([plain, rests], [plain, rests])["section_notes"].tolist() == [[6, 6], [6, 6]]
 
 
 def test_windows_with_too_few_notes_are_similar_to_nothing():
@@ -102,6 +108,37 @@ def test_best_method_and_its_equals_are_marked():
     assert out["ed_raw"]["best_mark"] and out["cnn"]["best_mark"] and not out["ed_pitch"]["best_mark"]
     assert out["ed_steps"]["best_mark"]  # its gap to the best has an interval that includes zero
     assert out["ed_pitch"]["gap_cnn"] == -100
+
+
+def two_points_apart():
+    """The method is exactly 2 points ahead of the CNN on every query. Songs and scores vary a lot."""
+    rng = np.random.default_rng(5)
+    cnn = rng.random(60) * 0.98
+    songs = {i: f"s{s}" for i, s in enumerate(rng.integers(0, 15, 60))}
+    values = {"ed_raw": cnn + 0.02, "cnn": cnn}
+    part = pd.DataFrame([{"window_id": i, "method": m, "exact": v[i]} for m, v in values.items() for i in range(60)])
+    return {r["method"]: r for r in sc.compare(part, "exact", songs, 500)}
+
+
+def test_the_gap_to_the_cnn_uses_the_same_resampled_songs():
+    ahead = two_points_apart()["ed_raw"]
+    assert [ahead[k] for k in ("gap_cnn", "gap_low", "gap_high")] == pytest.approx([2, 2, 2])
+
+
+def test_the_gap_to_the_best_uses_the_same_resampled_songs():
+    out = two_points_apart()
+    assert out["ed_raw"]["best_mark"] and not out["cnn"]["best_mark"]  # always 2 points behind, so not equal
+
+
+def test_compare_gives_the_phase1_interval():
+    rng = np.random.default_rng(6)
+    ids = rng.permutation(50) + 100  # not in order, so songs must be looked up by query
+    songs = {int(w): f"s{s}" for w, s in zip(ids, rng.integers(0, 12, 50))}
+    values = {int(w): float(int(songs[int(w)][1:]) / 12 + 0.05 * rng.random()) for w in ids}  # depends on the song
+    part = pd.DataFrame([{"window_id": w, "method": "ed_raw", "exact": v} for w, v in values.items()])
+    got = sc.compare(part, "exact", songs, 300)[0]
+    old = cluster_bootstrap_ci(np.array(list(values.values())), [songs[w] for w in values], n_resamples=300, seed=42)
+    assert [got["low"], got["high"]] == pytest.approx([100 * old["ci95_low"], 100 * old["ci95_high"]])
 
 
 def frame(n_songs, per_song):
@@ -175,6 +212,26 @@ def test_tables_and_query_sets(run):
     cpu_only = sc.summarize(sc.load_results(out, test, sc.CPU_METHODS), test, same, n_resamples=50, sets=("all",))
     assert "CNN not included yet" in sc.report(cpu_only, sc.rhythm_split(
         sc.load_results(out, test, sc.CPU_METHODS), test, copies, n_resamples=50), notes)  # fmt: skip
+
+
+def test_scores_saved_for_another_candidate_order_are_refused(tmp_path):
+    test = frame(3, 4)
+    path = tmp_path / "scores.npz"
+    sc.save_cnn(path, np.zeros((1, len(test)), dtype=np.float32), [100], test.iloc[::-1])
+    with pytest.raises(ValueError, match="other candidates"):
+        sc.load_cnn_scores(path, test)
+
+
+def test_a_cnn_file_with_another_query_is_refused(run, tmp_path):
+    out, test, _ = run
+    shutil.copytree(out, tmp_path / "copy")
+    path = sc.cnn_path(tmp_path / "copy", "control")
+    scores, ids = sc.load_cnn_scores(path, test)
+    path.unlink()
+    other = next(int(w) for w in test["window_id"] if w not in ids)
+    sc.save_cnn(path, scores, [*ids[:-1], other], test)
+    with pytest.raises(ValueError, match="different queries"):
+        sc.load_results(tmp_path / "copy", test)
 
 
 def test_control_check_passes_only_within_both_limits(run):
