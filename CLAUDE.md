@@ -2,7 +2,7 @@
 
 PhD research project. We replicated "Music Plagiarism Detection Based on a Siamese CNN" (MPD-S; Park et al., HCIS 2022), then found that a simple edit distance beats the CNN. The work is now a study of how the test setup changes which method wins. Paper 1 targets ISMIR 2027.
 
-**Status (Dec 28, 2026):** Phases 0 and 1 are finished and frozen. Phase 2 steps 0 (data with detected duplicates removed), 1 (the CNN's mistakes), 2 (harder copies), 3 (scoring every method), 4 (pool size), 5 (retraining models 1a, 1b and 2) and 5b (edits model 2 never trained on) are finished; the findings are in `docs/phase2_summary.md`. Three reviews found no wrong score, and their corrections are applied. Step 6 (close out) is next. The plan is in `docs/roadmap/Phase 2 roadmap.md`.
+**Status (Dec 28, 2026):** Phases 0 and 1 are finished and frozen. Phase 2 steps 0 (data with detected duplicates removed), 1 (the CNN's mistakes), 2 (harder copies), 3 (scoring every method), 4 (pool size), 5 (retraining models 1a, 1b and 2) and 5b (edits model 2 never trained on) are finished; the findings are in `docs/phase2_summary.md`. Three reviews found no wrong score, and their corrections are applied. Step 6 (close out) is finished too, so Phase 2 is closed. Extra seeds of 1b and 2 are follow-up work, not part of Phase 2. The plan is in `docs/roadmap/Phase 2 roadmap.md`.
 
 **Main dataset from now on:** clean version 2, `results/phase2/step0_v2/clean_v2/`. Version 1, `results/phase2/step0/clean_v1/`, is a sensitivity check. Version 2 adds one rule: pitch-step matches need at least 3 different pitches in both windows. It was added after seeing version 1 scores, because of false links, and is the last change to the duplicate rule.
 

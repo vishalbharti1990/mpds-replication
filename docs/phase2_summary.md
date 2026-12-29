@@ -1,6 +1,6 @@
 # Phase 2 Summary: which methods survive harder edits?
 
-**Status (Dec 28, 2026):** steps 0 to 5b are finished and have been reviewed ([data](reviews/review_A.md), [scoring](reviews/review_B.md), [training](reviews/review_C.md)). No reported score was found to be wrong; the wording and limits below were corrected. Step 6 has not started.
+**Status (Dec 28, 2026):** steps 0 to 5b are finished and have been reviewed ([data](reviews/review_A.md), [scoring](reviews/review_B.md), [training](reviews/review_C.md)). No reported score was found to be wrong; the wording and limits below were corrected. Step 6 is finished too, so Phase 2 is closed.
 
 All scores are **expected top-1, averaged over ties**, on synthetic edits. Steps 0 and 1 use light edits, steps 3, 5 and 5b mostly harder ones, and step 4 both. Two scores are reported: **exact window** (the true original comes first) and **right song** (any window from the correct song counts). Right song was added after seeing step 1 results. From step 3 it is the main score, and the main tables show it. In steps 0 and 1, a table with one score shows exact window unless it says otherwise. Intervals are 95%, from 2,000 bootstrap resamples by song, seed 42. The plan is in [Phase 2 roadmap](<roadmap/Phase 2 roadmap.md>) and every decision is in the [decision log](decision_log.md).
 
@@ -546,7 +546,11 @@ No gap between the CNNs reaches 15 points, overall or for any edit type. Edit di
 
 | Step | Question | Status |
 | --- | --- | --- |
-| 6. Close out | What can Paper 1 claim? | Not started |
+| 6. Close out | What can Paper 1 claim? | Finished (Dec 28, 2026). Git tag `phase2-reviewed` |
+
+### Follow-up work, not part of Phase 2
+
+- **Extra seeds of models 1b and 2.** Each has one training run, so it is not known how much runs differ. New runs would show how far the gaps between them can be trusted. Not started, and it needs a GPU.
 
 ## Files
 

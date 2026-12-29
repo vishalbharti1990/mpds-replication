@@ -2,7 +2,7 @@
 
 This index links the completed baseline replication with the detailed roadmap for each phase.
 
-**Status (Dec 28, 2026):** Phases 0 and 1 are complete. Phase 2 is under way: steps 0 to 5b are finished and reviewed, and step 6 (close out) is next.
+**Status (Dec 28, 2026):** Phases 0, 1 and 2 are complete.
 
 ## Completed Baseline Replication (`M0–M10`, `E0–E7`)
 - [x] Full module suite (`src/`) and unit tests (`tests/`), verified end-to-end with `E0`.
@@ -19,8 +19,7 @@ This index links the completed baseline replication with the detailed roadmap fo
    - Open limits: one CNN training seed and `bf16` training. Both move to Phase 2.
    - Final numbers: `results/phase1/phase1_summary.md` on Drive, with a copy in [`docs/phase1_summary.md`](../phase1_summary.md).
 
-## Active Phase
-3. **[Phase 2: Which Methods Survive Harder Edits?](./Phase%202%20roadmap.md)** *(Under way; [summary so far](../phase2_summary.md))*
+3. **[Phase 2: Which Methods Survive Harder Edits?](./Phase%202%20roadmap.md)** *(Complete; [summary](../phase2_summary.md))*
    - Step 0: remove detected duplicate songs and set a new baseline *(done)*
    - Step 1: study the CNN's mistakes *(done)*
    - Step 2: build harder copies (key, pitch, rhythm, time shift, partial, combined) *(done)*
@@ -28,9 +27,10 @@ This index links the completed baseline replication with the detailed roadmap fo
    - Step 4: vary the pool size *(done)*
    - Step 5: retrain three CNNs *(done)*
    - Step 5b: edits the retrained CNN never saw *(done)*
-   - Step 6: close out
+   - Step 6: close out *(done)*
 
 ## Later
+- Follow-up to Phase 2, not part of it: extra seeds of models 1b and 2.
 - Chapter 2: a new detection method, such as transposition-invariant or contrastive models.
 - Chapter 3: real plagiarism cases.
 - Optional: Table 3 / Table 5 (`E8`) cross-architecture and cross-dataset benchmarks.

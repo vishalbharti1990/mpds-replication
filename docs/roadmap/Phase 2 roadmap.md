@@ -2,7 +2,7 @@
 
 Dec 26, 2026 · @VISHAL BHARTI
 
-**Progress (Dec 28, 2026):** steps 0 to 5b are finished and reviewed. Step 6 has not started. Results and limits are in the [Phase 2 summary](../phase2_summary.md).
+**Progress (Dec 28, 2026):** all steps are finished, and steps 0 to 5b are reviewed. Phase 2 is closed. Results and limits are in the [Phase 2 summary](../phase2_summary.md).
 
 ## Goal
 
@@ -137,7 +137,7 @@ Three models, one seed each (42), all trained in bf16 on clean version 2. The pl
 - **Order:** 1a, 1b, 2. Each model is trained, scored and saved before the next one starts.
 - **Unseen test:** key change and pitch change are never combined in training.
 - **Budget:** stop and ask if the forecast goes above 7.5 A100 hours.
-- **Seeds:** more seeds are a later decision. With one seed, results are described as single runs, not as proof of a cause.
+- **Seeds:** extra seeds of 1b and 2 are follow-up work, not part of Phase 2 (see step 6). With one seed, results are described as single runs, not as proof of a cause.
 
 **Lookalike non-copies (models 1b, 2 and 4):** taken from different songs only, and never from listed matches. Other sections of the same song are left out, because a repeated section should not be taught as "not a copy".
 
@@ -158,6 +158,10 @@ Step 3 fits neither of the first two rows exactly: the CNN collapses on some edi
 | The CNN holds up better than edit distance | Check for a bug before spending more GPU time |
 
 ## Step 6: Close out
+
+**Finished (Dec 28, 2026).** The reviewed version has the git tag `phase2-reviewed`.
+
+**Follow-up work, not part of Phase 2:** extra seeds of models 1b and 2, to see how much training runs differ. Not started, and it needs a GPU.
 
 Write the Phase 2 summary from saved result files, record the known limits, commit, then update the slides and write-up once.
 
