@@ -622,3 +622,5 @@ Reviews: [A, data and copies](reviews/review_A.md), [B, scoring](reviews/review_
 - **`test_generate_step5_suite_and_diff_table`:** it expects a copy moved to another key to have an edit distance of 16, one edit per note. The made-up melody is a repeating scale, so after a 3-semitone move most notes line up again a few places later, and the right distance is 11. RapidFuzz also gives 11, and agrees with the Phase 0 edit distance on 2,000 random pairs.
 - **Why no result is affected:** both functions are in `src/phase0.py`, which only the Phase 0 notebook work uses. No other file in `src/` imports it.
 - **Other failures on the user's Mac:** five older tests in `test_extract.py`, `test_pairs.py` and `test_screen_lmd.py` fail there because they write to Colab's `/content/drive`.
+
+**Follow-up (Dec 28, 2026):** the two `tests/test_phase0.py` tests above were fixed in commit `bf2809b`. `src/phase0.py` was not changed.
