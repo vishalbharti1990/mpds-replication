@@ -262,7 +262,7 @@ def test_replay_song_segmentation_filters_and_duplicates(config: dict) -> None:
     assert res["pickup_dropped"] is False
     assert res["n_scaled_bars"] == 20
     assert res["tail_unused_bars"] == 0
-    assert (badf["scale_factor"] == pytest.approx(4.0 / 3.0, abs=1e-3)).all()
+    assert all(x == pytest.approx(4.0 / 3.0, abs=1e-3) for x in badf["scale_factor"])
     # Windows at start_pos = 0 (kept), 4 (dup of 0), 8 (kept: 50% rests), 12 (dropped: 100% rests)
     assert flog["status"].tolist() == ["kept", "dropped_duplicate", "kept", "dropped_rest"]
     assert int(flog.loc[1, "dup_of_pos"]) == 0
@@ -307,7 +307,9 @@ def test_generate_step5_suite_and_diff_table() -> None:
 
     tr_row = next(r for r in suite if r["method"] == "transpose")
     assert tr_row["k"] >= 1
-    assert tr_row["edit_dist_pitch"] == len(elems)
+    # Every pitch moves up 3 semitones, but the distance is 11, not 16 (one edit per note). The melody
+    # repeats the scale 60..66, so most moved notes match an original note a few places later.
+    assert tr_row["edit_dist_pitch"] == 11
 
 
 def test_compute_step6_stats_small(config: dict) -> None:
